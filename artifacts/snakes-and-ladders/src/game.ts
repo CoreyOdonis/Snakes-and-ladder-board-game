@@ -63,7 +63,20 @@ let inTournamentMatch:    boolean    = false;
 let tournamentSize:       4 | 8      = 4;
 
 /* ── Player identity ── */
-let myCountry: string = '';
+let myCountry:    string = '';
+
+/* ── Session / profile ── */
+let sessionToken: string | null = null;
+let loggedInUser: {
+  userId: number; username: string; avatar: string;
+  country: string; xp: number; wins: number; gamesPlayed: number;
+} | null = null;
+
+const SESSION_KEY   = 'sal_session_token';
+const AVATAR_COLORS = ['#e74c3c','#3498db','#2ecc71','#9b59b6','#e67e22','#1abc9c'];
+function avatarColor(name: string): string {
+  return AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
+}
 
 /* ══════════════════════════════════════════════════════════════
    THREE.JS STATE
@@ -1712,6 +1725,10 @@ document.addEventListener('keydown', e => {
   }
 });
 
+/* ── Profile / session buttons ── */
+document.getElementById('btn-save-profile')!.addEventListener('click', saveProfile);
+document.getElementById('btn-logout')!.addEventListener('click', logout);
+
 (function () {
   const params = new URLSearchParams(location.search);
   const room   = params.get('room');
@@ -1728,3 +1745,110 @@ document.addEventListener('keydown', e => {
     (document.getElementById('input-name') as HTMLInputElement)?.focus();
   }
 })();
+
+/* ══════════════════════════════════════════════════════════════
+   SESSION / IDENTITY
+══════════════════════════════════════════════════════════════ */
+
+function updateProfileUI(): void {
+  const profileBar   = document.getElementById('profile-bar')!;
+  const guestNudge   = document.getElementById('guest-nudge')!;
+  const nameInput    = document.getElementById('input-name')    as HTMLInputElement;
+  const countryInput = document.getElementById('input-country') as HTMLSelectElement;
+
+  if (loggedInUser) {
+    profileBar.classList.remove('hidden');
+    guestNudge.classList.add('hidden');
+
+    const avatarEl = document.getElementById('profile-avatar')!;
+    avatarEl.textContent = (loggedInUser.username[0] || '?').toUpperCase();
+    (avatarEl as HTMLElement).style.background = avatarColor(loggedInUser.username);
+
+    document.getElementById('profile-username')!.textContent = loggedInUser.username;
+    document.getElementById('profile-stats')!.textContent =
+      `⭐ ${loggedInUser.xp} XP · 🏆 ${loggedInUser.wins} wins`;
+
+    nameInput.value    = loggedInUser.username;
+    nameInput.readOnly = true;
+    nameInput.classList.add('input-locked');
+
+    if (loggedInUser.country) {
+      countryInput.value = loggedInUser.country;
+      myCountry = loggedInUser.country;
+    }
+  } else {
+    profileBar.classList.add('hidden');
+    guestNudge.classList.remove('hidden');
+    nameInput.readOnly = false;
+    nameInput.classList.remove('input-locked');
+  }
+}
+
+async function saveProfile(): Promise<void> {
+  const name    = (document.getElementById('input-name')    as HTMLInputElement).value.trim();
+  const country = (document.getElementById('input-country') as HTMLSelectElement).value;
+  if (!name) { showError('Enter your name to create a profile.'); return; }
+
+  const btn = document.getElementById('btn-save-profile') as HTMLButtonElement;
+  btn.disabled    = true;
+  btn.textContent = 'Saving…';
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ username: name, country }),
+    });
+    if (!res.ok) throw new Error('Server error');
+    const { token, user } = await res.json();
+    sessionToken = token;
+    loggedInUser = user;
+    myCountry    = user.country ?? '';
+    localStorage.setItem(SESSION_KEY, token);
+    updateProfileUI();
+  } catch {
+    showError('Could not save profile. Try again.');
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = 'Create Profile';
+  }
+}
+
+async function logout(): Promise<void> {
+  if (sessionToken) {
+    fetch('/api/auth/logout', {
+      method:  'POST',
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    }).catch(() => {});
+  }
+  sessionToken = null;
+  loggedInUser = null;
+  myCountry    = '';
+  localStorage.removeItem(SESSION_KEY);
+  const nameInput = document.getElementById('input-name') as HTMLInputElement;
+  nameInput.value    = '';
+  nameInput.readOnly = false;
+  nameInput.classList.remove('input-locked');
+  (document.getElementById('input-country') as HTMLSelectElement).value = '';
+  updateProfileUI();
+}
+
+async function restoreSession(): Promise<void> {
+  const token = localStorage.getItem(SESSION_KEY);
+  if (!token) { updateProfileUI(); return; }
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      const { user } = await res.json();
+      sessionToken = token;
+      loggedInUser = user;
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+    }
+  } catch { /* network failure — treat as guest */ }
+  updateProfileUI();
+}
+
+restoreSession();

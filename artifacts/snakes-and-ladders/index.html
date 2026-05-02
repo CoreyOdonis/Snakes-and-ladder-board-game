@@ -19,6 +19,18 @@
     <h1 class="title">🐍 Snakes &amp; Ladders 🪜</h1>
     <div class="card">
 
+      <!-- Profile bar — shown when logged in -->
+      <div id="profile-bar" class="profile-bar hidden">
+        <div class="profile-bar-left">
+          <span id="profile-avatar" class="profile-avatar-badge">?</span>
+          <div class="profile-info">
+            <span id="profile-username" class="profile-username"></span>
+            <span id="profile-stats" class="profile-stats"></span>
+          </div>
+        </div>
+        <button id="btn-logout" class="profile-logout-btn">Logout</button>
+      </div>
+
       <!-- Mode toggle tabs -->
       <div class="mode-tabs">
         <button id="btn-mode-quick"       class="mode-tab active">⚔ Quick Game</button>
@@ -28,7 +40,7 @@
       <!-- Shared: name input -->
       <input id="input-name" type="text" placeholder="Your name" maxlength="16" />
 
-      <!-- Shared: country select -->
+      <!-- Shared: country select (hidden when logged in) -->
       <select id="input-country">
         <option value="">🌍 Select your country (optional)</option>
         <optgroup label="── Africa ──">
@@ -111,6 +123,12 @@
           <option value="Denmark">🇩🇰 Denmark</option>
         </optgroup>
       </select>
+
+      <!-- Guest nudge — shown when not logged in -->
+      <div id="guest-nudge" class="guest-nudge">
+        <span class="guest-nudge-text">💾 Save your stats across sessions</span>
+        <button id="btn-save-profile" class="btn-save-profile">Create Profile</button>
+      </div>
 
       <!-- Quick-game section -->
       <div id="section-quick">

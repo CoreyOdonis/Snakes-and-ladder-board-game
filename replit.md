@@ -48,6 +48,15 @@ Express + Socket.io backend.
 - **Client → Server**: `join_room({roomId, playerName, country?})`, `start_game`, `roll_dice`, `join_tournament`, `create_tournament`
 - **Server → Client**: `room_state` (full state broadcast), `roll_result` (dice details), `error`, `leaderboard_update`
 
+### Identity & Sessions
+- **Session token**: UUID stored in `localStorage` under key `sal_session_token`, 90-day TTL
+- **Login flow (no password)**: `POST /api/auth/login {username, country?}` → upsert user, create session, return `{token, user}`
+- **Session restore**: on page load `GET /api/auth/me` with `Authorization: Bearer <token>` → returns user or 401
+- **Logout**: `POST /api/auth/logout` → deletes session row, clears localStorage
+- **Profile bar**: shown in join card when logged in — avatar initial circle, username, XP, wins, Logout button
+- **Guest nudge**: shown when not logged in — "Save your stats across sessions" + "Create Profile" button
+- **Locked input**: when logged in, name input is read-only with amber tint; country is pre-filled from profile
+
 ### Leaderboard & Persistence (`artifacts/api-server/src/lib/sqlite.ts`)
 - **DB**: SQLite via `better-sqlite3`, stored at `artifacts/api-server/data/leaderboard.db`
 - **Tables**: `users` (id, username, avatar, country, xp, wins, gamesPlayed, createdAt) + `leaderboard` (top-10 conditional, rankScore = wins*100 + xp)

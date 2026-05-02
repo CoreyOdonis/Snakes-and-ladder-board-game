@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR   = path.resolve(__dirname, '../data');
@@ -36,6 +37,13 @@ db.exec(`
     xp        INTEGER NOT NULL DEFAULT 0,
     rankScore INTEGER NOT NULL DEFAULT 0,
     updatedAt TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token     TEXT    PRIMARY KEY,
+    userId    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    createdAt TEXT    NOT NULL DEFAULT (datetime('now')),
+    expiresAt TEXT    NOT NULL
   );
 `);
 
@@ -220,6 +228,75 @@ export function recordGameEnd(
     }
   });
   tx();
+}
+
+/* ──────────────────────────────────────────────
+   SESSION STATEMENTS
+────────────────────────────────────────────── */
+const SESSION_TTL_DAYS = 90;
+
+const stmtInsertSession = db.prepare<[string, number, string]>(`
+  INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)
+`);
+
+const stmtGetSession = db.prepare<[string, string]>(`
+  SELECT s.userId, u.username, u.avatar, u.country, u.xp, u.wins, u.gamesPlayed
+  FROM   sessions s JOIN users u ON u.id = s.userId
+  WHERE  s.token = ? AND s.expiresAt > ?
+`);
+
+const stmtDeleteSession = db.prepare<[string]>(`
+  DELETE FROM sessions WHERE token = ?
+`);
+
+export interface SessionUser {
+  userId:      number;
+  username:    string;
+  avatar:      string;
+  country:     string;
+  xp:          number;
+  wins:        number;
+  gamesPlayed: number;
+}
+
+export function createSession(userId: number): { token: string; user: SessionUser } {
+  const token    = randomUUID();
+  const expiry   = new Date();
+  expiry.setDate(expiry.getDate() + SESSION_TTL_DAYS);
+  const expiresAt = expiry.toISOString();
+  stmtInsertSession.run(token, userId, expiresAt);
+
+  const user = stmtGetUser.get(userId) as {
+    id: number; username: string; avatar: string; country: string;
+    xp: number; wins: number; gamesPlayed: number;
+  };
+
+  return {
+    token,
+    user: {
+      userId:      user.id,
+      username:    user.username,
+      avatar:      user.avatar,
+      country:     user.country,
+      xp:          user.xp,
+      wins:        user.wins,
+      gamesPlayed: user.gamesPlayed,
+    },
+  };
+}
+
+export function getSession(token: string): SessionUser | null {
+  const now = new Date().toISOString();
+  const row = stmtGetSession.get(token, now) as {
+    userId: number; username: string; avatar: string; country: string;
+    xp: number; wins: number; gamesPlayed: number;
+  } | undefined;
+  if (!row) return null;
+  return { ...row };
+}
+
+export function deleteSession(token: string): void {
+  stmtDeleteSession.run(token);
 }
 
 /** Returns the current top N leaderboard entries. */
