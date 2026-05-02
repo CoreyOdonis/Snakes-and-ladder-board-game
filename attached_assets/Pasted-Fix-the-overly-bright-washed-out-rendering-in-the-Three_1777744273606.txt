@@ -1,0 +1,145 @@
+Fix the overly bright / washed-out rendering in the Three.js Snakes and Ladders scene.
+
+The goal is to achieve balanced, cinematic lighting where all board details, snakes, ladders, and tokens are clearly visible.
+
+DO NOT increase brightness. Focus on exposure control, lighting balance, and material realism.
+
+---
+
+1. TONE MAPPING & EXPOSURE
+
+* Use ACESFilmicToneMapping:
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+
+* Reduce exposure:
+  renderer.toneMappingExposure = 0.8  // try values between 0.6–1.0
+
+* Ensure output encoding is correct:
+  renderer.outputEncoding = THREE.sRGBEncoding
+
+---
+
+2. HDRI / ENVIRONMENT LIGHTING
+
+* Reduce HDRI intensity:
+  scene.environmentIntensity = 0.3–0.6
+
+* If using PMREM environment:
+  ensure it's not overly bright or blown out
+
+* Optionally switch to a neutral studio HDRI (not outdoor harsh sunlight)
+
+---
+
+3. LIGHTING SETUP (REBALANCE)
+
+Replace harsh lighting with a controlled 3-point setup:
+
+* Key Light (main light):
+
+  * intensity: 1.0–1.5
+  * soft shadows enabled
+
+* Fill Light:
+
+  * intensity: 0.3–0.6
+  * reduces harsh contrast
+
+* Rim Light (optional):
+
+  * subtle highlight on edges
+  * intensity: 0.2–0.5
+
+* Ambient Light:
+
+  * keep LOW (0.1–0.3 max)
+
+Avoid:
+
+* multiple strong directional lights
+* high-intensity ambient light
+
+---
+
+4. SHADOWS (IMPROVE DEPTH)
+
+* Enable soft shadows:
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+
+* Reduce shadow darkness:
+  light.shadow.bias = -0.0001
+
+* Ensure shadows are visible but not pitch black
+
+---
+
+5. MATERIAL CALIBRATION (VERY IMPORTANT)
+
+For all materials (board, snakes, ladders, tokens):
+
+* Use MeshStandardMaterial or MeshPhysicalMaterial
+
+Adjust:
+
+* roughness: 0.4–0.8 (avoid too shiny surfaces)
+* metalness: 0.0–0.3 (unless metallic object)
+
+Fix over-bright materials:
+
+* Avoid pure white (#ffffff)
+* Use slightly toned-down colors (#e6e6e6 or lower)
+
+---
+
+6. COLOR & CONTRAST
+
+* Increase contrast subtly:
+
+  * darker board base
+  * slightly brighter highlights
+
+* Ensure:
+
+  * snakes are darker than board
+  * ladders stand out visually
+
+---
+
+7. CAMERA & POST-PROCESSING
+
+* Add slight vignette (darken edges)
+
+* Add mild contrast pass (if using EffectComposer)
+
+* Optional:
+
+  * slight depth of field to focus on board center
+
+---
+
+8. DEBUG MODE (TEMPORARY)
+
+Add a debug toggle:
+
+* Toggle HDRI on/off
+* Toggle lights individually
+* Log current exposure value
+
+This helps isolate which light source is causing overexposure.
+
+---
+
+9. FINAL GOAL
+
+The scene should:
+
+* Look like a real board on a table under soft indoor lighting
+* Have visible textures (wood grain, snake scales)
+* Have readable numbers on all tiles
+* Avoid glare, bloom, or washed-out whites
+
+OUTPUT:
+
+* Updated lighting configuration
+* Clean, readable, balanced scene
