@@ -45,8 +45,22 @@ Express + Socket.io backend.
 - **HTTP server**: `src/index.ts` creates `http.createServer(app)` and attaches Socket.io
 
 ### Socket Event Contract
-- **Client → Server**: `join_room({roomId, playerName})`, `start_game`, `roll_dice`
-- **Server → Client**: `room_state` (full state broadcast), `roll_result` (dice details), `error`
+- **Client → Server**: `join_room({roomId, playerName, country?})`, `start_game`, `roll_dice`, `join_tournament`, `create_tournament`
+- **Server → Client**: `room_state` (full state broadcast), `roll_result` (dice details), `error`, `leaderboard_update`
+
+### Leaderboard & Persistence (`artifacts/api-server/src/lib/sqlite.ts`)
+- **DB**: SQLite via `better-sqlite3`, stored at `artifacts/api-server/data/leaderboard.db`
+- **Tables**: `users` (id, username, avatar, country, xp, wins, gamesPlayed, createdAt) + `leaderboard` (top-10 conditional, rankScore = wins*100 + xp)
+- **XP awards**: winner +50 XP, participants +10 XP each
+- **Conditional top-10**: insert if <10 entries; update if already in leaderboard; displace lowest if ranked higher
+- **REST routes**: `GET /api/leaderboard`, `POST /api/user/create`, `POST /api/game/result`
+- **Leaderboard columns**: Rank | Avatar+Name | Country | Wins | XP | Win%
+- **Country select**: 80+ countries (African + world) on join screen, shared between Quick Game and Tournament modes
+
+### Tournament Mode
+- Single-elimination brackets for 4 or 8 players
+- State in-memory Maps (`tournaments`, `matchRooms`) in `src/game/socket.ts`
+- Bracket screen with real-time updates via `tournament_state` events
 
 ### Important: socket.io bundling
 Socket.io cannot be served via `/api/socket.io/socket.io.js` when bundled with esbuild (internal path resolution breaks). The client bundle is copied to `artifacts/snakes-and-ladders/public/socket.io.min.js` and referenced directly in the HTML.

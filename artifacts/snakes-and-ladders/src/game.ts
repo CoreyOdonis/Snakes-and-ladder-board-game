@@ -62,6 +62,9 @@ let currentTournamentId:  string     = '';
 let inTournamentMatch:    boolean    = false;
 let tournamentSize:       4 | 8      = 4;
 
+/* ── Player identity ── */
+let myCountry: string = '';
+
 /* ══════════════════════════════════════════════════════════════
    THREE.JS STATE
 ══════════════════════════════════════════════════════════════ */
@@ -1178,7 +1181,7 @@ function getSocket() {
     inTournamentMatch = true;
     clearGameForNewMatch();
     // Auto-join the pre-created game room
-    socket.emit('join_room', { roomId: info.roomId, playerName: myTournamentName });
+    socket.emit('join_room', { roomId: info.roomId, playerName: myTournamentName, country: myCountry });
     updateTournamentBadge(info);
   });
 
@@ -1227,24 +1230,40 @@ function renderLeaderboard(entries: any[]) {
     rankSpan.className = `lb-rank${e.rank <= 3 ? ` rank-${e.rank}` : ''}`;
     rankSpan.textContent = e.rank <= 3 ? RANK_MEDAL[e.rank - 1] : String(e.rank);
 
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'lb-name';
-    nameSpan.textContent = e.username;
-    nameSpan.title = e.username;
+    // Name with avatar initial
+    const nameWrap = document.createElement('span');
+    nameWrap.className = 'lb-name-wrap';
+    const AVATAR_COLORS = ['#e74c3c','#3498db','#2ecc71','#9b59b6','#e67e22','#1abc9c'];
+    const avatarColor = AVATAR_COLORS[(e.username.charCodeAt(0) || 0) % AVATAR_COLORS.length];
+    const avatarEl = document.createElement('span');
+    avatarEl.className = 'lb-avatar';
+    avatarEl.textContent = (e.username[0] || '?').toUpperCase();
+    avatarEl.style.background = avatarColor;
+    const nameEl = document.createElement('span');
+    nameEl.className = 'lb-name';
+    nameEl.textContent = e.username;
+    nameEl.title = e.username;
+    nameWrap.append(avatarEl, nameEl);
+
+    // Country (short display)
+    const countrySpan = document.createElement('span');
+    countrySpan.className = 'lb-country';
+    countrySpan.textContent = e.country || '—';
+    countrySpan.title = e.country || '';
 
     const winsSpan = document.createElement('span');
     winsSpan.className = 'lb-num';
     winsSpan.textContent = String(e.wins);
 
-    const gamesSpan = document.createElement('span');
-    gamesSpan.className = 'lb-num';
-    gamesSpan.textContent = String(e.gamesPlayed);
+    const xpSpan = document.createElement('span');
+    xpSpan.className = 'lb-xp';
+    xpSpan.textContent = String(e.xp ?? 0);
 
     const rateSpan = document.createElement('span');
     rateSpan.className = 'lb-winrate';
     rateSpan.textContent = `${e.winRate}%`;
 
-    row.append(rankSpan, nameSpan, winsSpan, gamesSpan, rateSpan);
+    row.append(rankSpan, nameWrap, countrySpan, winsSpan, xpSpan, rateSpan);
     rowsEl.appendChild(row);
   });
 }
@@ -1402,12 +1421,14 @@ function launchConfetti(canvas: HTMLCanvasElement): () => void {
    GAME ACTIONS
 ══════════════════════════════════════════════════════════════ */
 function joinRoom() {
-  const name = (document.getElementById('input-name') as HTMLInputElement).value.trim();
-  const room = (document.getElementById('input-room') as HTMLInputElement).value.trim().toUpperCase();
+  const name    = (document.getElementById('input-name')    as HTMLInputElement).value.trim();
+  const room    = (document.getElementById('input-room')    as HTMLInputElement).value.trim().toUpperCase();
+  const country = (document.getElementById('input-country') as HTMLSelectElement).value;
   if (!name) { showError('Please enter your name.'); return; }
   if (!room)  { showError('Please enter a room code.'); return; }
-  myRoomId = room;
-  getSocket().emit('join_room', { roomId: room, playerName: name });
+  myCountry = country;
+  myRoomId  = room;
+  getSocket().emit('join_room', { roomId: room, playerName: name, country });
 }
 
 function startGame()  { getSocket().emit('start_game'); }
@@ -1612,15 +1633,17 @@ function setTournamentSize(sz: 4 | 8) {
 }
 
 function joinOrCreateTournament() {
-  const name = ((document.getElementById('input-name') as HTMLInputElement).value || '').trim();
-  const code = ((document.getElementById('input-t-code') as HTMLInputElement).value || '').trim().toUpperCase();
+  const name    = ((document.getElementById('input-name')    as HTMLInputElement).value  || '').trim();
+  const code    = ((document.getElementById('input-t-code') as HTMLInputElement).value   || '').trim().toUpperCase();
+  const country = ((document.getElementById('input-country') as HTMLSelectElement).value || '').trim();
   if (!name) { showError('Enter your name first.'); return; }
   myTournamentName = name;
+  myCountry        = country;
   const s = getSocket();
   if (code) {
-    s.emit('join_tournament', { tournamentId: code, playerName: name });
+    s.emit('join_tournament', { tournamentId: code, playerName: name, country });
   } else {
-    s.emit('create_tournament', { playerName: name, size: tournamentSize });
+    s.emit('create_tournament', { playerName: name, size: tournamentSize, country });
   }
 }
 

@@ -154,11 +154,12 @@ export function generateLayout(): Layout {
 }
 
 export interface Player {
-  id: string;
-  name: string;
-  color: string;
+  id:       string;
+  name:     string;
+  color:    string;
+  country:  string;
   position: number;
-  won: boolean;
+  won:      boolean;
 }
 
 export interface RoomState {
@@ -188,13 +189,18 @@ export interface RollResult {
 
 export const rooms = new Map<string, RoomState>();
 
-export function getOrCreateRoom(roomId: string, hostId: string, hostName: string): RoomState {
+export function getOrCreateRoom(
+  roomId:   string,
+  hostId:   string,
+  hostName: string,
+  country:  string = '',
+): RoomState {
   const existing = rooms.get(roomId);
   if (existing) return existing;
 
   const room: RoomState = {
     roomId,
-    players: [{ id: hostId, name: hostName, color: COLORS[0], position: 1, won: false }],
+    players: [{ id: hostId, name: hostName, color: COLORS[0], country, position: 1, won: false }],
     currentIdx: 0,
     started: false,
     gameOver: false,
@@ -207,9 +213,10 @@ export function getOrCreateRoom(roomId: string, hostId: string, hostName: string
 }
 
 export function joinRoom(
-  room: RoomState,
-  playerId: string,
+  room:       RoomState,
+  playerId:   string,
   playerName: string,
+  country:    string = '',
 ): { ok: boolean; error?: string } {
   if (room.players.find(p => p.id === playerId)) return { ok: true };
   if (room.started) return { ok: false, error: 'Game already started.' };
@@ -219,6 +226,7 @@ export function joinRoom(
     id: playerId,
     name: playerName,
     color: COLORS[room.players.length],
+    country,
     position: 1,
     won: false,
   });

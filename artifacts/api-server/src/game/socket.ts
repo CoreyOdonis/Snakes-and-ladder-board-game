@@ -38,15 +38,16 @@ export function setupSocket(httpServer: HttpServer): void {
     /* ─────────────────────────────────────────────
        REGULAR GAME EVENTS
     ───────────────────────────────────────────── */
-    socket.on("join_room", ({ roomId, playerName }: { roomId: string; playerName: string }) => {
-      const id = roomId.toUpperCase().trim();
+    socket.on("join_room", ({ roomId, playerName, country }: { roomId: string; playerName: string; country?: string }) => {
+      const id  = roomId.toUpperCase().trim();
+      const ctry = (country ?? '').trim();
       if (!id || !playerName?.trim()) {
         socket.emit("error", "Room code and name are required.");
         return;
       }
 
-      const room       = getOrCreateRoom(id, socket.id, playerName.trim());
-      const joinResult = joinRoom(room, socket.id, playerName.trim());
+      const room       = getOrCreateRoom(id, socket.id, playerName.trim(), ctry);
+      const joinResult = joinRoom(room, socket.id, playerName.trim(), ctry);
 
       if (!joinResult.ok) {
         socket.emit("error", joinResult.error);
@@ -87,9 +88,9 @@ export function setupSocket(httpServer: HttpServer): void {
 
       if (result.result?.won) {
         const winnerName = result.result.playerName;
-        const allNames   = room.players.map(p => p.name);
+        const allPlayers = room.players.map(p => ({ name: p.name, country: p.country ?? '' }));
         try {
-          recordGameEnd(winnerName, allNames);
+          recordGameEnd(winnerName, allPlayers);
           io.emit("leaderboard_update", getTopPlayers(10));
         } catch (e) {
           logger.warn({ err: e }, "Failed to update leaderboard");

@@ -28,6 +28,90 @@
       <!-- Shared: name input -->
       <input id="input-name" type="text" placeholder="Your name" maxlength="16" />
 
+      <!-- Shared: country select -->
+      <select id="input-country">
+        <option value="">🌍 Select your country (optional)</option>
+        <optgroup label="── Africa ──">
+          <option value="Nigeria">🇳🇬 Nigeria</option>
+          <option value="Kenya">🇰🇪 Kenya</option>
+          <option value="Ghana">🇬🇭 Ghana</option>
+          <option value="South Africa">🇿🇦 South Africa</option>
+          <option value="Ethiopia">🇪🇹 Ethiopia</option>
+          <option value="Tanzania">🇹🇿 Tanzania</option>
+          <option value="Egypt">🇪🇬 Egypt</option>
+          <option value="Morocco">🇲🇦 Morocco</option>
+          <option value="Uganda">🇺🇬 Uganda</option>
+          <option value="Rwanda">🇷🇼 Rwanda</option>
+          <option value="Senegal">🇸🇳 Senegal</option>
+          <option value="Cameroon">🇨🇲 Cameroon</option>
+          <option value="Côte d'Ivoire">🇨🇮 Côte d'Ivoire</option>
+          <option value="Zimbabwe">🇿🇼 Zimbabwe</option>
+          <option value="Zambia">🇿🇲 Zambia</option>
+          <option value="Mozambique">🇲🇿 Mozambique</option>
+          <option value="Angola">🇦🇴 Angola</option>
+          <option value="Algeria">🇩🇿 Algeria</option>
+          <option value="Sudan">🇸🇩 Sudan</option>
+          <option value="Tunisia">🇹🇳 Tunisia</option>
+          <option value="Madagascar">🇲🇬 Madagascar</option>
+          <option value="Mali">🇲🇱 Mali</option>
+          <option value="Burkina Faso">🇧🇫 Burkina Faso</option>
+          <option value="Botswana">🇧🇼 Botswana</option>
+          <option value="Namibia">🇳🇦 Namibia</option>
+          <option value="Lesotho">🇱🇸 Lesotho</option>
+          <option value="Sierra Leone">🇸🇱 Sierra Leone</option>
+          <option value="Liberia">🇱🇷 Liberia</option>
+          <option value="Guinea">🇬🇳 Guinea</option>
+          <option value="Togo">🇹🇬 Togo</option>
+          <option value="Benin">🇧🇯 Benin</option>
+          <option value="Niger">🇳🇪 Niger</option>
+          <option value="Chad">🇹🇩 Chad</option>
+          <option value="Somalia">🇸🇴 Somalia</option>
+          <option value="Eritrea">🇪🇷 Eritrea</option>
+          <option value="DR Congo">🇨🇩 DR Congo</option>
+          <option value="South Sudan">🇸🇸 South Sudan</option>
+          <option value="Malawi">🇲🇼 Malawi</option>
+          <option value="Mauritius">🇲🇺 Mauritius</option>
+          <option value="Seychelles">🇸🇨 Seychelles</option>
+          <option value="Cape Verde">🇨🇻 Cape Verde</option>
+          <option value="Gabon">🇬🇦 Gabon</option>
+        </optgroup>
+        <optgroup label="── World ──">
+          <option value="United States">🇺🇸 United States</option>
+          <option value="United Kingdom">🇬🇧 United Kingdom</option>
+          <option value="France">🇫🇷 France</option>
+          <option value="Germany">🇩🇪 Germany</option>
+          <option value="Canada">🇨🇦 Canada</option>
+          <option value="Australia">🇦🇺 Australia</option>
+          <option value="Brazil">🇧🇷 Brazil</option>
+          <option value="India">🇮🇳 India</option>
+          <option value="China">🇨🇳 China</option>
+          <option value="Japan">🇯🇵 Japan</option>
+          <option value="South Korea">🇰🇷 South Korea</option>
+          <option value="Indonesia">🇮🇩 Indonesia</option>
+          <option value="Pakistan">🇵🇰 Pakistan</option>
+          <option value="Bangladesh">🇧🇩 Bangladesh</option>
+          <option value="Philippines">🇵🇭 Philippines</option>
+          <option value="Vietnam">🇻🇳 Vietnam</option>
+          <option value="Thailand">🇹🇭 Thailand</option>
+          <option value="Turkey">🇹🇷 Turkey</option>
+          <option value="Saudi Arabia">🇸🇦 Saudi Arabia</option>
+          <option value="UAE">🇦🇪 UAE</option>
+          <option value="Mexico">🇲🇽 Mexico</option>
+          <option value="Argentina">🇦🇷 Argentina</option>
+          <option value="Colombia">🇨🇴 Colombia</option>
+          <option value="Spain">🇪🇸 Spain</option>
+          <option value="Italy">🇮🇹 Italy</option>
+          <option value="Portugal">🇵🇹 Portugal</option>
+          <option value="Netherlands">🇳🇱 Netherlands</option>
+          <option value="Russia">🇷🇺 Russia</option>
+          <option value="Poland">🇵🇱 Poland</option>
+          <option value="Ukraine">🇺🇦 Ukraine</option>
+          <option value="Sweden">🇸🇪 Sweden</option>
+          <option value="Norway">🇳🇴 Norway</option>
+          <option value="Denmark">🇩🇰 Denmark</option>
+        </optgroup>
+      </select>
+
       <!-- Quick-game section -->
       <div id="section-quick">
         <input id="input-room" type="text" placeholder="Room code" maxlength="8"
@@ -145,7 +229,7 @@
       <button id="btn-lb-close">✕</button>
     </div>
     <div class="lb-cols">
-      <span>#</span><span>Player</span><span>Wins</span><span>Games</span><span>Win %</span>
+      <span>#</span><span>Player</span><span>Country</span><span>Wins</span><span>XP</span><span>Win %</span>
     </div>
     <div id="lb-rows"></div>
     <p id="lb-empty" class="lb-empty hidden">No games played yet. Be the first!</p>

@@ -1,0 +1,169 @@
+Implement a persistent leaderboard system with conditional updates and country tagging.
+
+Requirements:
+
+========================
+
+1. DATABASE STRUCTURE
+   ========================
+
+Use SQLite.
+
+Create "users" table:
+
+* id (primary key)
+* username (unique)
+* avatar (string)
+* country (string)  // e.g., "Nigeria", "Kenya", "Ghana"
+* xp (integer, default 0)
+* wins (integer, default 0)
+* gamesPlayed (integer, default 0)
+* createdAt (timestamp)
+
+Create "leaderboard" table:
+
+* id (primary key)
+* userId (foreign key)
+* username
+* avatar
+* country
+* wins
+* xp
+* rankScore (integer) // used for ranking
+* updatedAt (timestamp)
+
+========================
+2. RANKING LOGIC
+================
+
+Define a rankScore formula:
+
+* rankScore = (wins * 100) + xp
+
+This ensures:
+
+* Winning matters most
+* XP breaks ties
+
+========================
+3. CORE RULE (IMPORTANT)
+========================
+
+ALWAYS update the "users" table after every game.
+
+ONLY update the "leaderboard" table IF:
+
+* Player's rankScore is high enough to enter Top 10
+* OR player already exists in leaderboard and improved score
+
+========================
+4. LEADERBOARD UPDATE FUNCTION
+==============================
+
+Create function:
+
+updateLeaderboard(userId)
+
+Steps:
+
+1. Fetch user data
+
+2. Calculate rankScore
+
+3. Get current Top 10 leaderboard sorted by rankScore DESC
+
+4. Conditions:
+
+CASE A: Leaderboard has less than 10 players
+→ Insert user
+
+CASE B: User already in leaderboard
+→ Update their record
+
+CASE C: User NOT in leaderboard:
+→ Compare rankScore with lowest leaderboard entry
+→ IF rankScore > lowest:
+- Remove lowest player
+- Insert new user
+→ ELSE:
+- Do nothing
+
+========================
+5. COUNTRY TAG SYSTEM
+=====================
+
+1. During user creation:
+
+* Ask user to select country from dropdown
+* Store in "country" field
+
+2. Display:
+
+* Show country flag or name:
+
+  * in leaderboard
+  * in profile
+  * in game UI
+
+3. Optional:
+
+* Group leaderboard by country later
+
+========================
+6. API ENDPOINTS
+================
+
+POST /user/create
+
+* Create user with username + country + avatar
+
+POST /game/result
+
+* Update:
+
+  * wins
+  * xp
+  * gamesPlayed
+* Then call updateLeaderboard(userId)
+
+GET /leaderboard
+
+* Return Top 10 sorted by rankScore DESC
+
+========================
+7. FRONTEND DISPLAY
+===================
+
+Leaderboard UI should show:
+
+* Rank (#1–#10)
+* Username
+* Avatar
+* Country tag (flag or text)
+* Wins
+* XP
+
+Highlight:
+
+* Current logged-in user (if present)
+
+========================
+8. DATA INTEGRITY
+=================
+
+Ensure:
+
+* No duplicate users in leaderboard
+* Leaderboard always sorted
+* Updates are atomic (no partial writes)
+
+========================
+GOAL
+====
+
+Create a system where:
+
+* All player data is preserved
+* Only top-performing players appear on leaderboard
+* Leaderboard updates only when a player qualifies
+* Country data enables regional insights
