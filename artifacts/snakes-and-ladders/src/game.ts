@@ -27,18 +27,19 @@ const TOKEN_HEIGHT    = BOARD_TOP + 0.05;
 /* ══════════════════════════════════════════════════════════════
    SNAKE SPECIES  [bodyHex, patternHex, eyeHex, tubeRadius]
 ══════════════════════════════════════════════════════════════ */
+/* African-inspired tribal palette: [bodyHex, patternHex, eyeHex, tubeRadius] */
 const SNAKE_SPECS = [
-  [0x2d6b1a, 0x0e2e08, 0xf0e020, 0.062],
-  [0x8b1515, 0x3d0606, 0xf5c000, 0.070],
-  [0x1c2d50, 0x080e1e, 0xff8800, 0.066],
-  [0x60480a, 0x282004, 0xe8c000, 0.074],
-  [0x181818, 0x060606, 0xff5500, 0.068],
-  [0x8a4018, 0x3a1608, 0xffc000, 0.064],
-  [0x505820, 0x20240c, 0xf0e000, 0.066],
-  [0x6a1830, 0x2c0a14, 0xff3030, 0.063],
-  [0x3a5810, 0x182408, 0xe8e000, 0.060],
-  [0x604820, 0x28180a, 0xf0c000, 0.072],
-  [0x2a5a38, 0x0e2416, 0xffee00, 0.068],
+  [0xc04010, 0x500c00, 0xffd700, 0.062], // Maasai crimson
+  [0xd49010, 0x4a2c00, 0xff4400, 0.070], // Kente gold
+  [0x1a3898, 0x080e30, 0xffd700, 0.066], // Indigo Adinkra
+  [0x2a7818, 0x0c2e06, 0xffcc00, 0.074], // Savanna green
+  [0x101010, 0x060402, 0xff8800, 0.068], // Ebony black
+  [0xb85818, 0x401806, 0xffee00, 0.064], // Copper Ashanti
+  [0xc04820, 0x501808, 0xf0e000, 0.066], // Burnt-orange Zulu
+  [0x601850, 0x220c20, 0xff6060, 0.063], // Deep ndigo purple
+  [0x186848, 0x082818, 0xffee00, 0.060], // Kalahari teal
+  [0x884010, 0x301206, 0xffe000, 0.072], // Earth terracotta
+  [0x285870, 0x0a1e28, 0xffcc00, 0.068], // Blue Nile slate
 ];
 
 /* ══════════════════════════════════════════════════════════════
@@ -140,11 +141,18 @@ function makeBoardTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = SZ;
   const ctx = c.getContext('2d')!;
+  // African warm palette — alternating per row [primary, secondary]
   const ROW_COLORS = [
-    ['#fef6e4','#f0e0bc'], ['#e8f5e2','#cce8c0'], ['#e4eff8','#bcd5ee'],
-    ['#efe8f8','#d8c8f0'], ['#fce8f0','#f0c8d8'], ['#fef8e0','#f0e4a8'],
-    ['#e4f8f8','#b4e4ee'], ['#eef8e4','#cceeb0'], ['#fdf0e8','#f0ccb4'],
-    ['#fffce0','#f8ee88'],
+    ['#b83c14','#d05020'], // terracotta red
+    ['#c49010','#dca820'], // harvest gold
+    ['#7a1810','#962018'], // deep crimson
+    ['#6a5810','#887020'], // olive khaki
+    ['#165040','#207858'], // forest green
+    ['#b83c18','#cc5028'], // burnt orange
+    ['#1a2878','#243090'], // Adinkra indigo
+    ['#8c4810','#aa6018'], // copper bronze
+    ['#186028','#208034'], // savanna green
+    ['#b07010','#c88820'], // ochre gold
   ];
   const LS = new Set(Object.keys(LADDERS).map(Number));
   const LE = new Set(Object.values(LADDERS));
@@ -154,58 +162,114 @@ function makeBoardTexture(): THREE.CanvasTexture {
   for (let n = 1; n <= 100; n++) {
     const { col, row } = cellToGrid(n);
     const tx = col * CS, ty = row * CS;
+
+    // Base cell color
     let bg = ROW_COLORS[row][col % 2 === 0 ? 0 : 1];
-    if (LS.has(n))       bg = '#aaeea0';
-    else if (LE.has(n))  bg = '#84d880';
-    else if (SH.has(n))  bg = '#ffb0a0';
-    else if (ST.has(n))  bg = '#ffdd90';
+    let isSpecial = false;
+    if      (LS.has(n)) { bg = '#c8980a'; isSpecial = true; } // ladder base – kente gold
+    else if (LE.has(n)) { bg = '#a07008'; isSpecial = true; } // ladder top  – dark gold
+    else if (SH.has(n)) { bg = '#880808'; isSpecial = true; } // snake head  – deep red
+    else if (ST.has(n)) { bg = '#b03414'; isSpecial = true; } // snake tail  – burnt
+
     ctx.fillStyle = bg;
-    ctx.fillRect(tx + 1, ty + 1, CS - 2, CS - 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.016)';
-    for (let gy = ty + 1; gy < ty + CS - 1; gy += 8)
-      ctx.fillRect(tx + 1, gy, CS - 2, 1);
-    ctx.strokeStyle = 'rgba(48,20,4,0.3)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(tx + 0.75, ty + 0.75, CS - 1.5, CS - 1.5);
-    ctx.fillStyle = 'rgba(36,14,4,0.72)';
-    ctx.font = `bold ${Math.round(CS * 0.2)}px sans-serif`;
+    ctx.fillRect(tx, ty, CS, CS);
+
+    // ── Kente-inspired geometric overlay ──────────────────────
+    const tc = CS * 0.20; // corner triangle size
+
+    // Dark corner triangles (top-left + bottom-right)
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(tx+tc,ty); ctx.lineTo(tx,ty+tc); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx+CS,ty+CS); ctx.lineTo(tx+CS-tc,ty+CS); ctx.lineTo(tx+CS,ty+CS-tc); ctx.closePath(); ctx.fill();
+
+    // Bright corner triangles (top-right + bottom-left)
+    ctx.fillStyle = 'rgba(255,220,80,0.12)';
+    ctx.beginPath(); ctx.moveTo(tx+CS,ty); ctx.lineTo(tx+CS-tc,ty); ctx.lineTo(tx+CS,ty+tc); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx,ty+CS); ctx.lineTo(tx+tc,ty+CS); ctx.lineTo(tx,ty+CS-tc); ctx.closePath(); ctx.fill();
+
+    // Center diamond accent
+    const cxD = tx + CS/2, cyD = ty + CS/2, dd = CS * 0.14;
+    ctx.fillStyle = isSpecial ? 'rgba(255,255,255,0.18)' : 'rgba(255,220,80,0.13)';
+    ctx.beginPath();
+    ctx.moveTo(cxD, cyD - dd); ctx.lineTo(cxD + dd, cyD);
+    ctx.lineTo(cxD, cyD + dd); ctx.lineTo(cxD - dd, cyD);
+    ctx.closePath(); ctx.fill();
+
+    // Double border — outer dark, inner gold
+    ctx.strokeStyle = 'rgba(10,4,2,0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tx + 1, ty + 1, CS - 2, CS - 2);
+    ctx.strokeStyle = 'rgba(255,200,60,0.22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tx + 3.5, ty + 3.5, CS - 7, CS - 7);
+
+    // Cell number — warm cream, bold serif
+    ctx.fillStyle = 'rgba(255,240,190,0.95)';
+    ctx.font = `bold ${Math.round(CS * 0.21)}px Georgia, 'Times New Roman', serif`;
     ctx.textAlign = 'right';
-    ctx.fillText(String(n), tx + CS - 4, ty + 4);
+    ctx.fillText(String(n), tx + CS - 5, ty + 5);
   }
   return new THREE.CanvasTexture(c);
 }
 
+/* Tribal snake texture — bold Kente/Ankara-inspired diamond chevrons */
 function makeSnakeTex(bodyHex: number, patHex: number): THREE.CanvasTexture {
   const SZ = 256;
   const c = document.createElement('canvas');
   c.width = c.height = SZ;
   const ctx = c.getContext('2d')!;
-  const [br, bg, bb] = hexToRgb(bodyHex);
+  const [br, bg2, bb] = hexToRgb(bodyHex);
   const [pr, pg, pb] = hexToRgb(patHex);
-  ctx.fillStyle = `rgb(${br},${bg},${bb})`;
+
+  // Base fill
+  ctx.fillStyle = `rgb(${br},${bg2},${bb})`;
   ctx.fillRect(0, 0, SZ, SZ);
-  const SW = 18, SH2 = 12;
-  for (let row = -1; row < SZ / SH2 + 2; row++) {
-    for (let col = -1; col < SZ / SW + 2; col++) {
-      const xOff = row % 2 === 0 ? 0 : SW / 2;
-      const cx = col * SW + xOff, cy = row * SH2;
+
+  // Bold horizontal stripe bands (every 3rd stripe = pattern color)
+  const BH = 20;
+  for (let y = 0; y < SZ; y += BH) {
+    const band = Math.floor(y / BH) % 3;
+    if (band === 0) {
+      ctx.fillStyle = `rgba(${pr},${pg},${pb},0.88)`;
+      ctx.fillRect(0, y, SZ, BH * 0.42);
+    }
+  }
+
+  // Diamond chevron grid
+  const DW = 22, DH = 18;
+  for (let ry = -1; ry < SZ / DH + 2; ry++) {
+    for (let rx = -1; rx < SZ / DW + 2; rx++) {
+      const xOff = ry % 2 === 0 ? 0 : DW / 2;
+      const cx2 = rx * DW + xOff, cy2 = ry * DH;
       ctx.beginPath();
-      ctx.moveTo(cx, cy - SH2 * 0.52);
-      ctx.lineTo(cx + SW * 0.52, cy);
-      ctx.lineTo(cx, cy + SH2 * 0.52);
-      ctx.lineTo(cx - SW * 0.52, cy);
+      ctx.moveTo(cx2, cy2 - DH * 0.5);
+      ctx.lineTo(cx2 + DW * 0.5, cy2);
+      ctx.lineTo(cx2, cy2 + DH * 0.5);
+      ctx.lineTo(cx2 - DW * 0.5, cy2);
       ctx.closePath();
-      ctx.fillStyle = `rgba(${pr},${pg},${pb},0.5)`;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.15)';
-      ctx.lineWidth = 0.5;
+      ctx.strokeStyle = `rgba(${pr},${pg},${pb},0.60)`;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    }
+  }
+
+  // Gold beadwork accent dots (African beadwork aesthetic)
+  const DS = 32;
+  for (let dy = DS / 2; dy < SZ; dy += DS) {
+    for (let dx = DS / 2; dx < SZ; dx += DS) {
       ctx.beginPath();
-      ctx.ellipse(cx, cy - SH2 * 0.15, SW * 0.3, SH2 * 0.22, 0, 0, Math.PI * 2);
+      ctx.arc(dx, dy, 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,220,80,0.75)';
       ctx.fill();
     }
   }
+
+  // Thin highlight stripe
+  for (let y = 0; y < SZ; y += BH) {
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    ctx.fillRect(0, y + BH * 0.45, SZ, BH * 0.12);
+  }
+
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(8, 1);
@@ -268,7 +332,7 @@ function initScene() {
   camera.lookAt(0, 0, -0.5);
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0d0a10);
+  scene.background = new THREE.Color(0x0c0704); // deep warm African earth
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -444,7 +508,7 @@ function setupLights() {
    TABLE
 ══════════════════════════════════════════════════════════════ */
 function createTable() {
-  const tex = makeWoodTex(0x140600, 0x2e1004, 0x4a1e0a, 512, 5, 5);
+  const tex = makeWoodTex(0x180800, 0x341206, 0x58200c, 512, 5, 5); // African mahogany table
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0, envMapIntensity: 0.35 });
   const tbl = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), mat);
   tbl.rotation.x = -Math.PI / 2;
@@ -457,7 +521,7 @@ function createTable() {
    BOARD
 ══════════════════════════════════════════════════════════════ */
 function createBoard() {
-  const sideTex = makeWoodTex(0x2a0800, 0x5a1a0c, 0x7a2e14, 256, 3, 1);
+  const sideTex = makeWoodTex(0x3a0c06, 0x6a2010, 0x8a3a1c, 256, 3, 1); // African ebony board sides
   const sideMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.75, metalness: 0.0, envMapIntensity: 0.15 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(BOARD_SIZE, BOARD_THICKNESS, BOARD_SIZE), sideMat);
   body.castShadow = true;
@@ -705,32 +769,49 @@ function cylBetween(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Ma
 }
 
 /* ══════════════════════════════════════════════════════════════
-   PLAYER TOKENS
+   PLAYER TOKENS  — flat disc (Mancala / Warri game-piece style)
 ══════════════════════════════════════════════════════════════ */
 function makeToken(colorHex: number): THREE.Group {
   const group = new THREE.Group();
-  const col = new THREE.Color(colorHex);
-  const mat = new THREE.MeshPhysicalMaterial({
-    color: col, roughness: 0.10, metalness: 0.18,
-    clearcoat: 0.6, clearcoatRoughness: 0.08,
-    transmission: 0.22, ior: 1.52, thickness: 0.35,
-    envMapIntensity: 0.7,
+  const col   = new THREE.Color(colorHex);
+
+  // Wide flat base disc
+  const baseMat = new THREE.MeshPhysicalMaterial({
+    color: col, roughness: 0.22, metalness: 0.50,
+    clearcoat: 0.9, clearcoatRoughness: 0.04,
+    envMapIntensity: 0.8,
   });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.09, 24), baseMat);
+  base.position.y = 0.045; base.castShadow = true; group.add(base);
 
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.07, 18), mat);
-  base.position.y = 0.035; base.castShadow = true; group.add(base);
+  // Raised decorative rim ring (darker tone)
+  const rimColor = col.clone().multiplyScalar(0.55);
+  const rimMat = new THREE.MeshStandardMaterial({ color: rimColor, roughness: 0.28, metalness: 0.65 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.022, 8, 28), rimMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.092; rim.castShadow = true; group.add(rim);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.14, 0.16, 18), mat);
-  neck.position.y = 0.15; neck.castShadow = true; group.add(neck);
+  // Top face — slightly lighter, high gloss
+  const topColor = col.clone().multiplyScalar(1.25).clampLength(0, 1);
+  const topMat = new THREE.MeshPhysicalMaterial({
+    color: topColor, roughness: 0.08, metalness: 0.35,
+    clearcoat: 1.0, clearcoatRoughness: 0.02,
+    envMapIntensity: 1.1,
+  });
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.012, 24), topMat);
+  top.position.y = 0.096; group.add(top);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 18), mat);
-  head.position.y = 0.315; head.castShadow = true; group.add(head);
+  // Centre emboss dot
+  const dotMat = new THREE.MeshStandardMaterial({ color: rimColor, roughness: 0.18, metalness: 0.7 });
+  const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.008, 16), dotMat);
+  dot.position.y = 0.104; group.add(dot);
 
+  // Specular highlight
   const hl = new THREE.Mesh(
-    new THREE.SphereGeometry(0.042, 8, 8),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.6, roughness: 0 })
+    new THREE.SphereGeometry(0.036, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.55, roughness: 0 })
   );
-  hl.position.set(0.055, 0.375, 0.08); group.add(hl);
+  hl.position.set(0.055, 0.108, 0.055); group.add(hl);
   return group;
 }
 
