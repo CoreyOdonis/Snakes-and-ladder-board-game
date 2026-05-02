@@ -1146,10 +1146,75 @@ function getSocket() {
     await animateMove(result);
   });
 
+  socket.on('leaderboard_update', (entries: any[]) => {
+    renderLeaderboard(entries);
+  });
+
   socket.on('error', (msg: string) => showError(msg));
   socket.on('connect_error', () => showError('Connection failed.'));
 
   return socket;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   LEADERBOARD
+══════════════════════════════════════════════════════════════ */
+const RANK_MEDAL = ['🥇', '🥈', '🥉'];
+
+function renderLeaderboard(entries: any[]) {
+  const rowsEl  = document.getElementById('lb-rows')!;
+  const emptyEl = document.getElementById('lb-empty')!;
+  rowsEl.innerHTML = '';
+
+  if (!entries || entries.length === 0) {
+    emptyEl.classList.remove('hidden');
+    return;
+  }
+  emptyEl.classList.add('hidden');
+
+  entries.forEach((e: any) => {
+    const row = document.createElement('div');
+    row.className = `lb-row${e.rank === 1 ? ' rank-1-row' : ''}`;
+
+    const rankSpan = document.createElement('span');
+    rankSpan.className = `lb-rank${e.rank <= 3 ? ` rank-${e.rank}` : ''}`;
+    rankSpan.textContent = e.rank <= 3 ? RANK_MEDAL[e.rank - 1] : String(e.rank);
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'lb-name';
+    nameSpan.textContent = e.username;
+    nameSpan.title = e.username;
+
+    const winsSpan = document.createElement('span');
+    winsSpan.className = 'lb-num';
+    winsSpan.textContent = String(e.wins);
+
+    const gamesSpan = document.createElement('span');
+    gamesSpan.className = 'lb-num';
+    gamesSpan.textContent = String(e.gamesPlayed);
+
+    const rateSpan = document.createElement('span');
+    rateSpan.className = 'lb-winrate';
+    rateSpan.textContent = `${e.winRate}%`;
+
+    row.append(rankSpan, nameSpan, winsSpan, gamesSpan, rateSpan);
+    rowsEl.appendChild(row);
+  });
+}
+
+function toggleLeaderboard() {
+  const panel = document.getElementById('leaderboard-panel')!;
+  const isHidden = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !isHidden);
+  // If opening, refresh from server
+  if (isHidden) fetchLeaderboard();
+}
+
+function fetchLeaderboard() {
+  fetch('/api/leaderboard')
+    .then(r => r.json())
+    .then(d => { if (d.players) renderLeaderboard(d.players); })
+    .catch(() => {});
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -1324,6 +1389,10 @@ document.getElementById('btn-copy-link')!.addEventListener('click', copyRoomLink
 document.getElementById('roll-btn')!.addEventListener('click', emitRoll);
 document.getElementById('btn-leave')!.addEventListener('click', leaveGame);
 document.getElementById('btn-play-again')!.addEventListener('click', leaveGame);
+document.getElementById('btn-leaderboard')!.addEventListener('click', toggleLeaderboard);
+document.getElementById('btn-lb-close')!.addEventListener('click', () => {
+  document.getElementById('leaderboard-panel')!.classList.add('hidden');
+});
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !document.getElementById('screen-join')!.classList.contains('hidden'))

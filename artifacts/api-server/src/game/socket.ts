@@ -9,6 +9,7 @@ import {
   rollDice,
   removePlayer,
 } from "./logic";
+import { recordGameEnd, getTopPlayers } from "../lib/sqlite";
 
 export function setupSocket(httpServer: HttpServer): void {
   const io = new Server(httpServer, {
@@ -39,6 +40,13 @@ export function setupSocket(httpServer: HttpServer): void {
       currentRoomId = id;
       socket.join(id);
       io.to(id).emit("room_state", room);
+
+      // Send current leaderboard to this new connection
+      try {
+        socket.emit("leaderboard_update", getTopPlayers(10));
+      } catch (e) {
+        logger.warn({ err: e }, "Failed to fetch leaderboard on join");
+      }
     });
 
     socket.on("start_game", () => {
@@ -67,6 +75,20 @@ export function setupSocket(httpServer: HttpServer): void {
       }
 
       io.to(currentRoomId).emit("roll_result", result.result);
+
+      // Record win & broadcast updated leaderboard to everyone
+      if (result.result?.won) {
+        const winnerName  = result.result.playerName;
+        const allNames    = room.players.map(p => p.name);
+        try {
+          recordGameEnd(winnerName, allNames);
+          const top = getTopPlayers(10);
+          io.emit("leaderboard_update", top);
+        } catch (e) {
+          logger.warn({ err: e }, "Failed to update leaderboard on win");
+        }
+      }
+
       setTimeout(() => {
         io.to(currentRoomId!).emit("room_state", room);
       }, result.result?.snake || result.result?.ladder ? 900 : 0);

@@ -64,6 +64,22 @@
 
     <!-- Bottom-right: leave -->
     <button id="btn-leave">Leave Game</button>
+
+    <!-- Leaderboard toggle button — bottom-left -->
+    <button id="btn-leaderboard" title="Global Leaderboard">🏆</button>
+  </div>
+
+  <!-- Leaderboard overlay panel -->
+  <div id="leaderboard-panel" class="hidden">
+    <div class="lb-header">
+      <span class="lb-title">🏆 Leaderboard</span>
+      <button id="btn-lb-close">✕</button>
+    </div>
+    <div class="lb-cols">
+      <span>#</span><span>Player</span><span>Wins</span><span>Games</span><span>Win %</span>
+    </div>
+    <div id="lb-rows"></div>
+    <p id="lb-empty" class="lb-empty hidden">No games played yet. Be the first!</p>
   </div>
 
   <!-- Win screen overlay -->
