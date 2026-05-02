@@ -584,3 +584,257 @@ button {
   letter-spacing: 0.8px;
 }
 .win-btn:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 6px 24px rgba(212,152,10,0.55); }
+
+/* ══════════════════════════════════════════════
+   TOURNAMENT — JOIN SCREEN MODE TABS
+══════════════════════════════════════════════ */
+.mode-tabs {
+  display: flex; gap: 5px;
+  background: rgba(90,42,0,0.10);
+  border-radius: 12px; padding: 4px;
+  width: 100%;
+}
+.mode-tab {
+  flex: 1; padding: 8px 10px; border-radius: 9px;
+  background: transparent; border: none;
+  color: rgba(90,42,0,0.55); font-size: 0.83rem;
+  font-family: 'Ubuntu', sans-serif; font-weight: 700;
+  cursor: pointer; transition: all 0.15s; letter-spacing: 0.3px;
+}
+.mode-tab.active {
+  background: #fff8f0; color: #5a2a00;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.14);
+}
+.mode-tab:hover:not(.active) { color: #5a2a00; background: rgba(255,248,240,0.45); }
+
+/* Tournament section size buttons */
+.size-row { display: flex; gap: 8px; width: 100%; }
+.size-btn {
+  flex: 1; padding: 9px 10px; font-size: 0.9rem;
+  font-family: 'Ubuntu', sans-serif; font-weight: 700;
+  background: transparent; color: #6a3010;
+  border: 2px solid #c87020; border-radius: 10px;
+  cursor: pointer; transition: all 0.15s;
+}
+.size-btn.active {
+  background: linear-gradient(135deg, #c04010 0%, #e05820 100%);
+  color: #fff8ee; border-color: #c04010;
+  box-shadow: 0 3px 10px rgba(192,64,16,0.35);
+}
+.size-btn:hover:not(.active) { background: rgba(200,112,32,0.10); }
+
+/* Tournament join button */
+#btn-join-tournament, #btn-start-tournament, #btn-copy-t-link {
+  width: 100%;
+}
+#btn-join-tournament, #btn-start-tournament {
+  background: linear-gradient(135deg, #c04010 0%, #e05820 50%, #c84818 100%);
+  color: #fff8ee;
+  box-shadow: 0 3px 10px rgba(192,64,16,0.45), inset 0 1px 0 rgba(255,200,100,0.2);
+  border: 1px solid #8a2a08; letter-spacing: 1px;
+}
+#btn-join-tournament:hover, #btn-start-tournament:hover {
+  background: linear-gradient(135deg, #d85020, #f07030, #d85828);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(200,64,16,0.5);
+}
+#btn-copy-t-link {
+  background: transparent; color: #6a3010;
+  border: 2px solid #c87020; font-size: 0.95rem;
+}
+#btn-copy-t-link:hover { background: rgba(200,112,32,0.10); }
+
+.t-progress {
+  font-size: 0.88rem; font-weight: 700;
+  color: #8a4010; letter-spacing: 0.5px;
+  font-family: 'Ubuntu', sans-serif;
+}
+
+/* ══════════════════════════════════════════════
+   TOURNAMENT LOBBY SCREEN
+══════════════════════════════════════════════ */
+#screen-tournament-lobby {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(180,80,10,0.18) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 80%, rgba(100,40,0,0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at top, #2a1208 0%, #180900 55%, #0c0704 100%);
+  z-index: 20;
+}
+#screen-tournament-lobby::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px, transparent 38px,
+      rgba(200,130,10,0.05) 38px, rgba(200,130,10,0.05) 40px,
+      transparent 40px, transparent 78px,
+      rgba(160,40,10,0.04) 78px, rgba(160,40,10,0.04) 80px
+    );
+}
+
+/* ══════════════════════════════════════════════
+   TOURNAMENT BRACKET SCREEN
+══════════════════════════════════════════════ */
+#screen-bracket {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(180,80,10,0.15) 0%, transparent 55%),
+    radial-gradient(ellipse at top, #2a1208 0%, #180900 55%, #0c0704 100%);
+  overflow-y: auto; padding: 28px 16px 40px; z-index: 20;
+}
+#screen-bracket::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px, transparent 38px,
+      rgba(200,130,10,0.04) 38px, rgba(200,130,10,0.04) 40px
+    );
+}
+
+.bracket-page {
+  position: relative; width: 100%; max-width: 960px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+
+.bracket-page-header { text-align: center; }
+
+.bracket-page-title {
+  font-family: 'Cinzel Decorative', Georgia, serif;
+  font-size: 1.4rem; font-weight: 900; color: #e8a010;
+  letter-spacing: 2px;
+  text-shadow: 0 0 20px rgba(232,160,16,0.45), 2px 2px 0 #5a2a00;
+}
+
+.t-bracket-status {
+  font-family: 'Ubuntu', sans-serif; font-size: 0.9rem;
+  color: rgba(220,180,100,0.75); margin-top: 8px; letter-spacing: 0.3px;
+}
+.t-bracket-status.my-turn   { color: #c0e060; font-weight: 700; }
+.t-bracket-status.active    { color: rgba(240,190,80,0.85); }
+.t-bracket-status.champion  { color: #ffd700; font-weight: 700; font-size: 1rem; }
+
+/* ── Bracket layout ── */
+.bracket-container {
+  display: flex; gap: 8px; align-items: stretch;
+  overflow-x: auto; padding: 20px 16px;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid rgba(220,150,40,0.18);
+  border-radius: 18px; min-height: 240px;
+  /* Kente corner marks */
+  position: relative;
+}
+.bracket-container::before,
+.bracket-container::after {
+  content: ''; position: absolute;
+  width: 18px; height: 18px;
+  border-color: rgba(220,150,40,0.30); border-style: solid;
+}
+.bracket-container::before { top: 8px; left: 8px;  border-width: 2px 0 0 2px; }
+.bracket-container::after  { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+
+.bracket-col {
+  display: flex; flex-direction: column; gap: 10px;
+  min-width: 148px; flex: 1;
+}
+
+.bracket-round-label {
+  text-align: center;
+  font-family: 'Cinzel Decorative', Georgia, serif;
+  font-size: 0.6rem; font-weight: 700;
+  color: rgba(220,150,40,0.60);
+  letter-spacing: 2px; text-transform: uppercase;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(220,150,40,0.18);
+}
+
+.bracket-matches {
+  display: flex; flex-direction: column;
+  justify-content: space-around; flex: 1; gap: 10px;
+}
+
+.match-card {
+  border: 1.5px solid rgba(180,100,20,0.32);
+  border-radius: 10px; overflow: hidden;
+  background: rgba(20,8,4,0.72);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.match-card.match-active {
+  border-color: #e8a010;
+  box-shadow: 0 0 18px rgba(232,160,16,0.32), 0 0 5px rgba(232,160,16,0.18);
+  animation: match-pulse 2s ease infinite alternate;
+}
+@keyframes match-pulse {
+  from { box-shadow: 0 0 12px rgba(232,160,16,0.25); }
+  to   { box-shadow: 0 0 24px rgba(232,160,16,0.50); }
+}
+.match-card.match-done { opacity: 0.75; }
+
+.match-player-row {
+  display: flex; align-items: center; gap: 7px;
+  padding: 8px 10px; font-size: 0.8rem;
+  font-family: 'Ubuntu', sans-serif; font-weight: 600;
+  color: rgba(240,210,155,0.85);
+  border-bottom: 1px solid rgba(180,100,20,0.16);
+}
+.match-player-row:last-child { border-bottom: none; }
+.match-player-row.match-winner {
+  background: rgba(232,160,16,0.12); color: #ffd700;
+}
+.match-player-row.match-loser {
+  opacity: 0.38; text-decoration: line-through;
+}
+.match-player-row.match-me { color: #a0dd60; }
+.match-player-row.match-tbd {
+  color: rgba(180,130,60,0.32); font-style: italic;
+  justify-content: center; font-size: 0.72rem;
+}
+
+.match-dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  flex-shrink: 0; border: 1px solid rgba(0,0,0,0.22);
+}
+.match-check {
+  margin-left: auto; color: #4cca70; font-size: 0.85rem; font-weight: 900;
+}
+.match-vs {
+  text-align: center; font-size: 0.58rem;
+  color: rgba(200,150,60,0.35); padding: 3px 0;
+  background: rgba(180,100,20,0.07);
+  font-family: 'Ubuntu', sans-serif;
+  letter-spacing: 1px; text-transform: uppercase;
+}
+
+.bracket-arrow {
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(220,150,40,0.35); font-size: 1.8rem;
+  padding: 0 2px; flex-shrink: 0; align-self: center; line-height: 1;
+}
+
+/* ── Tournament match badge — game screen top-right ── */
+#tournament-match-badge {
+  position: absolute; top: 14px; right: 16px;
+  background: rgba(12,5,2,0.82);
+  color: #e8a010;
+  border: 1px solid rgba(220,150,40,0.38);
+  border-radius: 20px; padding: 6px 16px;
+  font-size: 0.72rem; font-weight: 700;
+  font-family: 'Cinzel Decorative', Georgia, serif;
+  letter-spacing: 0.8px; backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.50);
+  z-index: 15; white-space: nowrap;
+}
+
+/* ── Responsive bracket ── */
+@media (max-width: 600px) {
+  .bracket-col { min-width: 120px; }
+  .bracket-page-title { font-size: 1.1rem; }
+  .match-player-row { font-size: 0.72rem; padding: 7px 8px; gap: 5px; }
+  .bracket-round-label { font-size: 0.52rem; }
+}

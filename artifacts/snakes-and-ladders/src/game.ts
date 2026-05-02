@@ -55,6 +55,13 @@ let socket:        any      = null;
 let stopConfetti:  (() => void) | null = null;
 let audioCtx:      AudioContext | null = null;
 
+/* ── Tournament state ── */
+let tournamentState:      any        = null;
+let myTournamentName:     string     = '';
+let currentTournamentId:  string     = '';
+let inTournamentMatch:    boolean    = false;
+let tournamentSize:       4 | 8      = 4;
+
 /* ══════════════════════════════════════════════════════════════
    THREE.JS STATE
 ══════════════════════════════════════════════════════════════ */
@@ -1153,6 +1160,46 @@ function getSocket() {
   socket.on('error', (msg: string) => showError(msg));
   socket.on('connect_error', () => showError('Connection failed.'));
 
+  /* ── Tournament events ── */
+  socket.on('tournament_state', (state: any) => {
+    tournamentState = state;
+    currentTournamentId = state.id;
+    if (state.status === 'lobby') {
+      showTournamentLobby(state);
+    } else if (!inTournamentMatch) {
+      showBracketScreen(state);
+    } else {
+      // Already in a match — silently refresh bracket data for when we return
+      renderBracket(state);
+    }
+  });
+
+  socket.on('tournament_match_start', (info: any) => {
+    inTournamentMatch = true;
+    clearGameForNewMatch();
+    // Auto-join the pre-created game room
+    socket.emit('join_room', { roomId: info.roomId, playerName: myTournamentName });
+    updateTournamentBadge(info);
+  });
+
+  socket.on('tournament_match_end', () => {
+    inTournamentMatch = false;
+    // Let the win screen linger briefly, then transition to bracket
+    setTimeout(() => {
+      document.getElementById('win-screen')!.classList.add('hidden');
+      stopConfetti?.(); stopConfetti = null;
+      // Reset trophy/title in case tournament_complete fires next
+      document.querySelector('.win-trophy')!.textContent = '🏆';
+      (document.querySelector('.win-title') as HTMLElement).textContent = 'Winner!';
+      if (tournamentState) showBracketScreen(tournamentState);
+    }, 2400);
+  });
+
+  socket.on('tournament_complete', ({ champion }: any) => {
+    inTournamentMatch = false;
+    setTimeout(() => showTournamentComplete(champion), 2800);
+  });
+
   return socket;
 }
 
@@ -1221,7 +1268,7 @@ function fetchLeaderboard() {
    UI HELPERS
 ══════════════════════════════════════════════════════════════ */
 function showScreen(name: string) {
-  ['join','waiting','game'].forEach(s =>
+  ['join','waiting','game','tournament-lobby','bracket'].forEach(s =>
     document.getElementById(`screen-${s}`)!.classList.toggle('hidden', s !== name));
 }
 
@@ -1304,8 +1351,20 @@ function showRollLog(result: any) {
 function showWinScreen(player: any) {
   const ws = document.getElementById('win-screen')!;
   ws.classList.remove('hidden');
+  // Restore defaults (tournament_complete may have changed these)
+  document.querySelector('.win-trophy')!.textContent = '🏆';
+  (document.querySelector('.win-title') as HTMLElement).textContent = 'Winner!';
   const wn = document.getElementById('win-name')!;
   wn.textContent = player.name; wn.style.color = player.color;
+  const subEl  = document.querySelector('.win-sub')  as HTMLElement;
+  const btnEl  = document.getElementById('btn-play-again') as HTMLButtonElement;
+  if (inTournamentMatch) {
+    subEl.textContent = 'Advancing to the next round…';
+    btnEl.textContent = 'View Bracket →';
+  } else {
+    subEl.textContent = 'Reached square 100!';
+    btnEl.textContent = 'Play Again';
+  }
   stopConfetti = launchConfetti(document.getElementById('confetti-canvas') as HTMLCanvasElement);
 }
 
@@ -1366,8 +1425,214 @@ function leaveGame() {
   boardBuilt = false;
   if (scene) Object.keys(playerTokens).forEach(id => { scene.remove(playerTokens[id]); delete playerTokens[id]; });
   Object.keys(displayPos).forEach(k => delete displayPos[k]);
+  // Reset tournament state
+  tournamentState     = null;
+  inTournamentMatch   = false;
+  currentTournamentId = '';
+  myTournamentName    = '';
   showScreen('join');
   setTimeout(() => location.reload(), 80);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   TOURNAMENT UI
+══════════════════════════════════════════════════════════════ */
+
+/** Remove all tokens from scene; reset per-game state for a fresh match */
+function clearGameForNewMatch() {
+  if (scene) Object.keys(playerTokens).forEach(id => { scene.remove(playerTokens[id]); delete playerTokens[id]; });
+  Object.keys(displayPos).forEach(k => delete displayPos[k]);
+  animPlayers  = [];
+  pendingState = null;
+  animating    = false;
+  boardBuilt   = false;
+  document.getElementById('win-screen')!.classList.add('hidden');
+  stopConfetti?.(); stopConfetti = null;
+}
+
+function updateTournamentBadge(info: any) {
+  const badge = document.getElementById('tournament-match-badge')!;
+  badge.classList.remove('hidden');
+  badge.textContent = `🏆 ${info.roundLabel} · Match ${info.matchNum}/${info.totalMatches}  vs  ${info.opponentName}`;
+}
+
+function showTournamentLobby(state: any) {
+  showScreen('tournament-lobby');
+  currentTournamentId = state.id;
+  document.getElementById('display-t-code')!.textContent = state.id;
+  document.getElementById('t-progress')!.textContent = `${state.players.length} / ${state.size} players joined`;
+
+  const list = document.getElementById('t-player-list')!;
+  list.innerHTML = '';
+  state.players.forEach((p: any) => {
+    const li  = document.createElement('li');
+    const dot = document.createElement('div');
+    dot.className = 'waiting-dot'; dot.style.background = p.color;
+    li.appendChild(dot);
+    li.appendChild(document.createTextNode(
+      p.name
+      + (p.id === socket?.id  ? ' (you)' : '')
+      + (p.id === state.hostId ? ' 👑'   : '')
+    ));
+    list.appendChild(li);
+  });
+
+  const canStart = socket?.id === state.hostId && state.players.length >= 4;
+  document.getElementById('btn-start-tournament')!.classList.toggle('hidden', !canStart);
+  document.getElementById('t-lobby-hint')!.textContent =
+    state.players.length >= state.size
+      ? 'All players joined! Host can start.'
+      : `Waiting for ${state.size - state.players.length} more player(s)…`;
+}
+
+function showBracketScreen(state: any) {
+  showScreen('bracket');
+  document.getElementById('t-bracket-title')!.textContent = `🏆 Tournament · ${state.id}`;
+  renderBracket(state);
+  updateBracketStatus(state);
+}
+
+function updateBracketStatus(state: any) {
+  const el = document.getElementById('t-bracket-status')!;
+  if (state.status === 'done') {
+    el.textContent = `👑 Champion: ${state.champion?.name}`;
+    el.className   = 't-bracket-status champion';
+    return;
+  }
+  let active: any = null;
+  for (const r of state.rounds) {
+    active = r.matches.find((m: any) => m.status === 'active');
+    if (active) break;
+  }
+  if (active) {
+    const iam = active.p1?.id === socket?.id || active.p2?.id === socket?.id;
+    el.textContent = iam
+      ? '⚡ Your match is starting…'
+      : `⚔ ${active.p1?.name || 'TBD'} vs ${active.p2?.name || 'TBD'} — in progress`;
+    el.className = 't-bracket-status ' + (iam ? 'my-turn' : 'active');
+  } else {
+    el.textContent = 'Preparing next match…';
+    el.className   = 't-bracket-status';
+  }
+}
+
+function renderBracket(state: any) {
+  const container = document.getElementById('bracket-container')!;
+  container.innerHTML = '';
+  if (!state.rounds?.length) return;
+
+  state.rounds.forEach((round: any, rIdx: number) => {
+    const col = document.createElement('div');
+    col.className = 'bracket-col';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'bracket-round-label';
+    lbl.textContent = round.label;
+    col.appendChild(lbl);
+
+    const matchesEl = document.createElement('div');
+    matchesEl.className = 'bracket-matches';
+
+    round.matches.forEach((match: any) => {
+      const card = document.createElement('div');
+      card.className = 'match-card';
+      if (match.status === 'active') card.classList.add('match-active');
+      if (match.status === 'done')   card.classList.add('match-done');
+
+      const makeRow = (p: any, isWinner: boolean) => {
+        const row = document.createElement('div');
+        row.className = 'match-player-row';
+        if (!p) {
+          row.classList.add('match-tbd');
+          row.innerHTML = '<span>TBD</span>';
+        } else {
+          if (isWinner)                         row.classList.add('match-winner');
+          if (match.winnerId && !isWinner)       row.classList.add('match-loser');
+          if (p.id === socket?.id)               row.classList.add('match-me');
+          const dot  = document.createElement('div');
+          dot.className = 'match-dot'; dot.style.background = p.color;
+          const name = document.createElement('span');
+          name.textContent = p.name + (p.id === socket?.id ? ' ★' : '');
+          row.appendChild(dot); row.appendChild(name);
+          if (isWinner) {
+            const ck = document.createElement('span');
+            ck.className = 'match-check'; ck.textContent = '✓';
+            row.appendChild(ck);
+          }
+        }
+        return row;
+      };
+
+      card.appendChild(makeRow(match.p1, match.winnerId === match.p1?.id));
+      const vs = document.createElement('div');
+      vs.className = 'match-vs';
+      vs.textContent = match.status === 'done' ? '—' : 'vs';
+      card.appendChild(vs);
+      card.appendChild(makeRow(match.p2, match.winnerId === match.p2?.id));
+
+      matchesEl.appendChild(card);
+    });
+
+    col.appendChild(matchesEl);
+    container.appendChild(col);
+
+    if (rIdx < state.rounds.length - 1) {
+      const arrow = document.createElement('div');
+      arrow.className = 'bracket-arrow'; arrow.textContent = '›';
+      container.appendChild(arrow);
+    }
+  });
+}
+
+function showTournamentComplete(champion: any) {
+  const ws = document.getElementById('win-screen')!;
+  ws.classList.remove('hidden');
+  document.querySelector('.win-trophy')!.textContent = '👑';
+  (document.querySelector('.win-title') as HTMLElement).textContent = 'Champion!';
+  const wn = document.getElementById('win-name')!;
+  wn.textContent = champion?.name || '???';
+  wn.style.color = champion?.color || '#ffd700';
+  (document.querySelector('.win-sub') as HTMLElement).textContent = 'Tournament Winner!';
+  (document.getElementById('btn-play-again') as HTMLButtonElement).textContent = '← Main Menu';
+  stopConfetti = launchConfetti(document.getElementById('confetti-canvas') as HTMLCanvasElement);
+  playWinSound();
+}
+
+function setMode(mode: 'quick' | 'tournament') {
+  document.getElementById('section-quick')!.classList.toggle('hidden', mode !== 'quick');
+  document.getElementById('section-tournament')!.classList.toggle('hidden', mode !== 'tournament');
+  document.getElementById('btn-mode-quick')!.classList.toggle('active', mode === 'quick');
+  document.getElementById('btn-mode-tournament')!.classList.toggle('active', mode === 'tournament');
+}
+
+function setTournamentSize(sz: 4 | 8) {
+  tournamentSize = sz;
+  document.getElementById('btn-size-4')!.classList.toggle('active', sz === 4);
+  document.getElementById('btn-size-8')!.classList.toggle('active', sz === 8);
+}
+
+function joinOrCreateTournament() {
+  const name = ((document.getElementById('input-name') as HTMLInputElement).value || '').trim();
+  const code = ((document.getElementById('input-t-code') as HTMLInputElement).value || '').trim().toUpperCase();
+  if (!name) { showError('Enter your name first.'); return; }
+  myTournamentName = name;
+  const s = getSocket();
+  if (code) {
+    s.emit('join_tournament', { tournamentId: code, playerName: name });
+  } else {
+    s.emit('create_tournament', { playerName: name, size: tournamentSize });
+  }
+}
+
+function copyTournamentLink() {
+  const code = currentTournamentId;
+  if (!code) return;
+  const url = `${location.origin}${location.pathname}?tournament=${code}`;
+  navigator.clipboard.writeText(url).then(() => {
+    const t = document.getElementById('t-copy-toast')!;
+    t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), 2500);
+  }).catch(() => prompt('Copy this link:', url));
 }
 
 function copyRoomLink() {
@@ -1383,24 +1648,57 @@ function copyRoomLink() {
 /* ══════════════════════════════════════════════════════════════
    WIRE UP  &  URL PARAM
 ══════════════════════════════════════════════════════════════ */
+/* ── Regular game ── */
 document.getElementById('btn-join')!.addEventListener('click', joinRoom);
 document.getElementById('btn-start')!.addEventListener('click', startGame);
 document.getElementById('btn-copy-link')!.addEventListener('click', copyRoomLink);
 document.getElementById('roll-btn')!.addEventListener('click', emitRoll);
 document.getElementById('btn-leave')!.addEventListener('click', leaveGame);
-document.getElementById('btn-play-again')!.addEventListener('click', leaveGame);
+document.getElementById('btn-play-again')!.addEventListener('click', () => {
+  if (inTournamentMatch) {
+    // During tournament match: "View Bracket" → just shows bracket view
+    // (tournament_match_end event handles the transition; this is a fallback)
+    inTournamentMatch = false;
+    if (tournamentState) showBracketScreen(tournamentState);
+  } else {
+    leaveGame();
+  }
+});
 document.getElementById('btn-leaderboard')!.addEventListener('click', toggleLeaderboard);
 document.getElementById('btn-lb-close')!.addEventListener('click', () => {
   document.getElementById('leaderboard-panel')!.classList.add('hidden');
 });
 
+/* ── Tournament ── */
+document.getElementById('btn-mode-quick')!.addEventListener('click',      () => setMode('quick'));
+document.getElementById('btn-mode-tournament')!.addEventListener('click', () => setMode('tournament'));
+document.getElementById('btn-size-4')!.addEventListener('click', () => setTournamentSize(4));
+document.getElementById('btn-size-8')!.addEventListener('click', () => setTournamentSize(8));
+document.getElementById('btn-join-tournament')!.addEventListener('click', joinOrCreateTournament);
+document.getElementById('btn-start-tournament')!.addEventListener('click', () => {
+  getSocket().emit('start_tournament');
+});
+document.getElementById('btn-copy-t-link')!.addEventListener('click', copyTournamentLink);
+
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !document.getElementById('screen-join')!.classList.contains('hidden'))
-    joinRoom();
+  const joinVisible = !document.getElementById('screen-join')!.classList.contains('hidden');
+  if (e.key === 'Enter' && joinVisible) {
+    const mode = document.getElementById('section-tournament')!.classList.contains('hidden')
+      ? 'quick' : 'tournament';
+    if (mode === 'quick') joinRoom(); else joinOrCreateTournament();
+  }
 });
 
 (function () {
-  const room = new URLSearchParams(location.search).get('room');
+  const params = new URLSearchParams(location.search);
+  const room   = params.get('room');
+  const tourn  = params.get('tournament');
+  if (tourn) {
+    setMode('tournament');
+    const el = document.getElementById('input-t-code') as HTMLInputElement;
+    if (el) el.value = tourn.toUpperCase();
+    (document.getElementById('input-name') as HTMLInputElement)?.focus();
+  }
   if (room) {
     const el = document.getElementById('input-room') as HTMLInputElement;
     if (el) el.value = room.toUpperCase();

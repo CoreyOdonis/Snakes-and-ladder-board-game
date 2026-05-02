@@ -12,19 +12,48 @@
 </head>
 <body>
 
-  <!-- Join screen -->
+  <!-- ═══════════════════════════════════════════════
+       JOIN SCREEN
+  ═══════════════════════════════════════════════ -->
   <div id="screen-join" class="screen">
     <h1 class="title">🐍 Snakes &amp; Ladders 🪜</h1>
     <div class="card">
-      <h2>Join a Game</h2>
+
+      <!-- Mode toggle tabs -->
+      <div class="mode-tabs">
+        <button id="btn-mode-quick"       class="mode-tab active">⚔ Quick Game</button>
+        <button id="btn-mode-tournament"  class="mode-tab">🏆 Tournament</button>
+      </div>
+
+      <!-- Shared: name input -->
       <input id="input-name" type="text" placeholder="Your name" maxlength="16" />
-      <input id="input-room" type="text" placeholder="Room code" maxlength="8" style="text-transform:uppercase" />
-      <button id="btn-join">Join / Create Room</button>
+
+      <!-- Quick-game section -->
+      <div id="section-quick">
+        <input id="input-room" type="text" placeholder="Room code" maxlength="8"
+               style="text-transform:uppercase" />
+        <button id="btn-join">Join / Create Room</button>
+      </div>
+
+      <!-- Tournament section (hidden by default) -->
+      <div id="section-tournament" class="hidden">
+        <input id="input-t-code" type="text" placeholder="Tournament code (blank = create new)"
+               maxlength="8" style="text-transform:uppercase" />
+        <p class="hint" style="margin:2px 0 6px;">Leave blank to host a new tournament</p>
+        <div class="size-row" id="size-row">
+          <button id="btn-size-4" class="size-btn active">4 Players</button>
+          <button id="btn-size-8" class="size-btn">8 Players</button>
+        </div>
+        <button id="btn-join-tournament">Join / Create Tournament</button>
+      </div>
+
       <p id="join-error" class="error-msg"></p>
     </div>
   </div>
 
-  <!-- Waiting room -->
+  <!-- ═══════════════════════════════════════════════
+       WAITING ROOM (regular game)
+  ═══════════════════════════════════════════════ -->
   <div id="screen-waiting" class="screen hidden">
     <h1 class="title">🐍 Snakes &amp; Ladders 🪜</h1>
     <div class="card">
@@ -38,7 +67,42 @@
     </div>
   </div>
 
-  <!-- Game screen — Three.js canvas fills everything -->
+  <!-- ═══════════════════════════════════════════════
+       TOURNAMENT LOBBY
+  ═══════════════════════════════════════════════ -->
+  <div id="screen-tournament-lobby" class="screen hidden">
+    <h1 class="title">🏆 Tournament</h1>
+    <div class="card">
+      <h2>Tournament Lobby</h2>
+      <p class="room-code-label">Code: <strong id="display-t-code"></strong></p>
+      <p id="t-progress" class="t-progress">0 / 4 players joined</p>
+      <ul id="t-player-list"></ul>
+      <button id="btn-start-tournament" class="hidden">▶ Start Tournament</button>
+      <button id="btn-copy-t-link">🔗 Copy Invite Link</button>
+      <p id="t-copy-toast" class="copy-toast hidden">✓ Link copied!</p>
+      <p id="t-lobby-hint" class="hint">Waiting for players…</p>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       TOURNAMENT BRACKET SCREEN
+  ═══════════════════════════════════════════════ -->
+  <div id="screen-bracket" class="screen hidden">
+    <div class="bracket-page">
+      <div class="bracket-page-header">
+        <h2 id="t-bracket-title" class="bracket-page-title">🏆 Tournament</h2>
+        <p  id="t-bracket-status" class="t-bracket-status"></p>
+      </div>
+      <div id="bracket-container" class="bracket-container"></div>
+      <p class="hint" style="margin-top:12px;text-align:center;">
+        Your match will start automatically when it's your turn.
+      </p>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       GAME SCREEN — Three.js canvas fills everything
+  ═══════════════════════════════════════════════ -->
   <div id="screen-game" class="screen hidden">
     <canvas id="game-canvas"></canvas>
 
@@ -50,6 +114,9 @@
 
     <!-- Below banner: player score chips -->
     <div id="player-panel"></div>
+
+    <!-- Tournament match badge (top-right) -->
+    <div id="tournament-match-badge" class="hidden"></div>
 
     <!-- Left side panel: dice + roll button + last result -->
     <div id="side-panel">
@@ -69,7 +136,9 @@
     <button id="btn-leaderboard" title="Global Leaderboard">🏆</button>
   </div>
 
-  <!-- Leaderboard overlay panel -->
+  <!-- ═══════════════════════════════════════════════
+       LEADERBOARD OVERLAY PANEL
+  ═══════════════════════════════════════════════ -->
   <div id="leaderboard-panel" class="hidden">
     <div class="lb-header">
       <span class="lb-title">🏆 Leaderboard</span>
@@ -82,7 +151,9 @@
     <p id="lb-empty" class="lb-empty hidden">No games played yet. Be the first!</p>
   </div>
 
-  <!-- Win screen overlay -->
+  <!-- ═══════════════════════════════════════════════
+       WIN SCREEN OVERLAY
+  ═══════════════════════════════════════════════ -->
   <div id="win-screen" class="hidden">
     <canvas id="confetti-canvas"></canvas>
     <div class="win-card">
