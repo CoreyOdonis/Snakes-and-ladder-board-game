@@ -161,7 +161,6 @@ button {
 ══════════════════════════════════════════════ */
 #screen-game {
   position: fixed; inset: 0;
-  display: flex;
   z-index: 10;
 }
 #screen-game.hidden { display: none !important; }
@@ -172,28 +171,23 @@ button {
   display: block;
 }
 
-/* ── HUD overlay ── */
-#game-hud {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; align-items: center;
-  padding: 14px 16px 20px;
-  gap: 8px;
-  pointer-events: none;
-  justify-content: space-between;
-}
-#game-hud > * { pointer-events: auto; }
-
-/* Turn banner — warm amber glassmorphism */
+/* ── Turn banner — top centre ── */
 #turn-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px;
   padding: 7px 22px;
-  background: rgba(20, 8, 2, 0.72);
+  background: rgba(14, 6, 2, 0.78);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(220,150,40,0.30);
   border-radius: 30px;
   font-size: 0.95rem; font-weight: bold; color: #f5d890;
   box-shadow: 0 4px 18px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,200,60,0.10);
   font-family: 'Ubuntu', sans-serif;
+  white-space: nowrap;
+  z-index: 15;
 }
 
 .turn-dot {
@@ -201,15 +195,21 @@ button {
   border: 2px solid rgba(255,200,60,0.45); flex-shrink: 0;
 }
 
-/* Player panel */
+/* ── Player panel — below banner, centre ── */
 #player-panel {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+  max-width: 70%;
+  z-index: 15;
 }
 
 .player-card {
   display: flex; align-items: center; gap: 6px;
   padding: 5px 12px;
-  background: rgba(18, 7, 2, 0.72);
+  background: rgba(14, 6, 2, 0.75);
   backdrop-filter: blur(8px);
   border: 1.5px solid rgba(200,120,30,0.22);
   border-radius: 20px;
@@ -218,29 +218,67 @@ button {
 }
 .player-card.active-card {
   border-color: #e8a010;
-  background: rgba(200,100,10,0.22);
+  background: rgba(180,80,8,0.28);
   box-shadow: 0 0 10px rgba(232,160,16,0.28);
 }
 .player-card.won-card { opacity: 0.4; text-decoration: line-through; }
 .card-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
 
-/* Controls */
-#controls {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
+/* ══════════════════════════════════════════════
+   LEFT SIDE PANEL — dice controls
+══════════════════════════════════════════════ */
+#side-panel {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 14px 16px;
+  width: 116px;
+  background: rgba(12, 5, 2, 0.82);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(220,150,40,0.28);
+  border-radius: 18px;
+  box-shadow:
+    0 8px 32px rgba(0,0,0,0.55),
+    inset 0 1px 0 rgba(255,200,60,0.08);
+  z-index: 15;
+}
+/* Kente corner marks */
+#side-panel::before, #side-panel::after {
+  content: '';
+  position: absolute;
+  width: 14px; height: 14px;
+  border-color: rgba(220,150,40,0.50);
+  border-style: solid;
+}
+#side-panel::before { top: 7px; left: 7px;  border-width: 2px 0 0 2px; }
+#side-panel::after  { bottom: 7px; right: 7px; border-width: 0 2px 2px 0; }
+
+.side-panel-label {
+  font-family: 'Cinzel Decorative', Georgia, serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: rgba(220,160,50,0.7);
+  letter-spacing: 2px;
+  text-transform: uppercase;
 }
 
-#dice-area { display: flex; gap: 12px; }
+#dice-area { display: flex; gap: 8px; }
 
 /* Dice — warm parchment with African brown shadow */
 .die {
-  width: 58px; height: 58px;
+  width: 48px; height: 48px;
   background: linear-gradient(145deg, #fdf4d8 30%, #f0dda8);
-  border-radius: 12px;
+  border-radius: 10px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 2rem;
+  font-size: 1.7rem;
   border: 1.5px solid rgba(140,70,10,0.35);
   box-shadow:
-    0 4px 16px rgba(0,0,0,0.55),
+    0 3px 12px rgba(0,0,0,0.55),
     inset 0 1px 0 rgba(255,255,255,0.9),
     2px 2px 0 rgba(100,40,0,0.25);
 }
@@ -254,48 +292,82 @@ button {
   80%      { transform: rotate(6deg) scale(0.97); }
 }
 
-/* Roll button — warm Kente gold-to-red gradient */
+/* Roll button — Kente terracotta */
 #roll-btn {
-  background: linear-gradient(135deg, #c84010, #d47010, #c84010);
-  background-size: 200% 100%;
+  width: 100%;
+  background: linear-gradient(160deg, #c84010, #d47010);
   color: #fff8ee;
-  font-size: 1rem;
+  font-size: 0.88rem;
   font-family: 'Ubuntu', sans-serif;
   font-weight: 700;
-  padding: 10px 32px;
-  border-radius: 30px;
-  letter-spacing: 0.8px;
-  border: 1px solid rgba(255,200,60,0.20);
-  box-shadow: 0 4px 18px rgba(200,64,16,0.5), inset 0 1px 0 rgba(255,200,80,0.18);
+  padding: 9px 10px;
+  border-radius: 12px;
+  letter-spacing: 0.5px;
+  border: 1px solid rgba(255,200,60,0.18);
+  box-shadow: 0 3px 14px rgba(200,64,16,0.48), inset 0 1px 0 rgba(255,200,80,0.16);
 }
 #roll-btn:hover:not(:disabled) {
-  background-position: right center;
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 6px 24px rgba(200,64,16,0.6);
+  background: linear-gradient(160deg, #e05020, #e88020);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 20px rgba(200,64,16,0.58);
 }
 #roll-btn:disabled {
-  background: linear-gradient(135deg, #444, #666);
+  background: linear-gradient(160deg, #3a3330, #4a4340);
   box-shadow: none; opacity: 0.55; cursor: not-allowed;
 }
 
 #roll-result {
-  min-height: 1.8em; text-align: center;
-  font-size: 0.88rem; font-weight: bold; color: rgba(245,220,160,0.92);
+  width: 100%;
+  min-height: 2.8em;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: bold;
+  color: rgba(240,210,150,0.90);
   font-family: 'Ubuntu', sans-serif;
+  line-height: 1.35;
+  word-break: break-word;
 }
 #roll-result .log-ladder { color: #ffe066; }
-#roll-result .log-snake  { color: #ff6b35; }
+#roll-result .log-snake  { color: #ff7b45; }
 #roll-result .log-win    { color: #ffd700; }
 
+/* ── Leave button — bottom right ── */
 #btn-leave {
-  background: rgba(20,8,2,0.55);
-  color: rgba(230,190,120,0.65);
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  background: rgba(14, 6, 2, 0.62);
+  color: rgba(220,180,110,0.65);
   border: 1px solid rgba(200,120,40,0.22);
   padding: 7px 18px; font-size: 0.82rem;
+  border-radius: 10px;
   backdrop-filter: blur(6px);
   font-family: 'Ubuntu', sans-serif;
+  z-index: 15;
 }
-#btn-leave:hover { background: rgba(60,20,5,0.7); color: #f0d090; }
+#btn-leave:hover { background: rgba(50,18,4,0.75); color: #f0d090; }
+
+/* ══════════════════════════════════════════════
+   RESPONSIVE — small screens: panel moves to bottom
+══════════════════════════════════════════════ */
+@media (max-width: 600px) {
+  #side-panel {
+    left: 50%;
+    top: auto;
+    bottom: 60px;
+    transform: translateX(-50%);
+    flex-direction: row;
+    width: auto;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 30px;
+  }
+  #side-panel::before, #side-panel::after { display: none; }
+  .side-panel-label { display: none; }
+  #roll-result { display: none; }
+  #roll-btn { width: auto; padding: 9px 18px; border-radius: 20px; }
+  #btn-leave { bottom: 14px; right: 14px; }
+}
 
 /* ══════════════════════════════════════════════
    WIN SCREEN

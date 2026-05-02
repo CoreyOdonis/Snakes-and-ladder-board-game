@@ -28,24 +28,73 @@ function hasCycle(snakes: Record<number, number>, ladders: Record<number, number
   return false;
 }
 
+/** Column (0=left … 9=right) of a board cell, accounting for row boustrophedon order */
+function cellCol(n: number): number {
+  const row = Math.floor((n - 1) / 10);
+  const col  = (n - 1) % 10;
+  return row % 2 === 0 ? col : 9 - col;
+}
+
+/** Fisher-Yates shuffle (in-place, returns array) */
+function shuffle<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/**
+ * All cell numbers in [lo..hi] whose board column falls in [colLo..colHi],
+ * returned in a freshly shuffled order so the caller can iterate exhaustively.
+ */
+function zoneCandidates(lo: number, hi: number, colLo: number, colHi: number): number[] {
+  const out: number[] = [];
+  for (let n = lo; n <= hi; n++) {
+    const c = cellCol(n);
+    if (c >= colLo && c <= colHi) out.push(n);
+  }
+  return shuffle(out);
+}
+
 export function generateLayout(): Layout {
+  // Well-distributed fallback (3 / 3 / 3 across left / mid / right)
   const FALLBACK: Layout = {
-    ladders: { 2: 38, 7: 14, 8: 31, 15: 26, 28: 84 },
-    snakes:  { 16: 6, 46: 25, 48: 30, 49: 11, 62: 19, 64: 60, 74: 53, 89: 68, 99: 80 },
+    ladders: { 4: 56, 9: 31, 20: 42, 28: 76, 51: 67 },
+    snakes:  { 17: 4, 39: 14, 79: 60,   // left zone
+               23: 8, 44: 22, 66: 45,   // middle zone
+               48: 26, 63: 41, 87: 70 }, // right zone
   };
 
-  for (let attempt = 0; attempt < 5000; attempt++) {
+  // 9 snake slots – [headLo, headHi, colLo, colHi]
+  // Zone balance:  3 left (col 0–2) · 3 middle (col 3–6) · 3 right (col 7–9)
+  // Height balance: 2 early (≤30) · 5 mid (31–70) · 2 late (71–99)
+  const SNAKE_SLOTS: [number, number, number, number][] = [
+    [15, 30,  0, 2],  // left   – early
+    [33, 60,  0, 2],  // left   – mid
+    [70, 92,  0, 2],  // left   – late
+    [15, 30,  3, 6],  // middle – early
+    [36, 58,  3, 6],  // middle – mid-low
+    [54, 72,  3, 6],  // middle – mid-high
+    [34, 57,  7, 9],  // right  – mid-low
+    [55, 72,  7, 9],  // right  – mid-high
+    [80, 99,  7, 9],  // right  – late
+  ];
+  // Minimum spatial gap: row distance ≥ 1 (different board rows = at least 10 apart)
+  const MIN_ROW_GAP = 1;
+
+  for (let attempt = 0; attempt < 400; attempt++) {
     const snakes:  Record<number, number> = {};
     const ladders: Record<number, number> = {};
     const used = new Set<number>([1, 100]);
+    const snakeHeads: number[] = [];
 
-    // ── 5 ladders ──────────────────────────────────────────────
-    // 4 bottoms in 2–50, 1 bottom in 51–75 (for variety)
+    // ── 5 ladders (random sampling, generous tries) ────────────
     const ladderRanges = [[2, 50], [2, 50], [2, 50], [2, 50], [51, 75]];
     let ok = true;
     for (const [lo, hi] of ladderRanges) {
       let placed = false;
-      for (let t = 0; t < 300; t++) {
+      for (let t = 0; t < 400; t++) {
         const bottom = randInt(lo, hi);
         const maxTop = Math.min(99, bottom + 55);
         if (maxTop - bottom < 10) continue;
@@ -53,41 +102,51 @@ export function generateLayout(): Layout {
         if (!used.has(bottom) && !used.has(top)) {
           used.add(bottom); used.add(top);
           ladders[bottom] = top;
-          placed = true;
-          break;
+          placed = true; break;
         }
       }
       if (!placed) { ok = false; break; }
     }
     if (!ok) continue;
 
-    // ── 9 snakes ───────────────────────────────────────────────
-    // 7 heads in 30–80, 2 heads in 81–99 (late-game peril)
-    const snakeHeadRanges = [
-      [30, 80], [30, 80], [30, 80], [30, 80],
-      [30, 80], [30, 80], [30, 80],
-      [81, 99], [81, 99],
-    ];
-    for (const [lo, hi] of snakeHeadRanges) {
+    // ── 9 snakes – exhaustive candidate iteration per slot ─────
+    for (const [hLo, hHi, colLo, colHi] of SNAKE_SLOTS) {
+      // Pre-compute every valid head cell for this slot (shuffled)
+      const heads = zoneCandidates(hLo, hHi, colLo, colHi);
       let placed = false;
-      for (let t = 0; t < 300; t++) {
-        const head = randInt(lo, hi);
+
+      for (const head of heads) {
+        if (used.has(head)) continue;
+
+        // Check minimum row distance from every existing snake head
+        const headRow = Math.floor((head - 1) / 10);
+        const tooClose = snakeHeads.some(h => {
+          const hr = Math.floor((h - 1) / 10);
+          return Math.abs(headRow - hr) < MIN_ROW_GAP;
+        });
+        if (tooClose) continue;
+
+        // Collect all valid tail positions and pick one randomly
         const minTail = Math.max(2, head - 55);
         if (head - minTail < 10) continue;
-        const tail = randInt(minTail, head - 10);
-        if (!used.has(head) && !used.has(tail)) {
-          used.add(head); used.add(tail);
-          snakes[head] = tail;
-          placed = true;
-          break;
+        const tailPool: number[] = [];
+        for (let t = minTail; t <= head - 10; t++) {
+          if (!used.has(t)) tailPool.push(t);
         }
+        if (tailPool.length === 0) continue;
+
+        const tail = tailPool[Math.floor(Math.random() * tailPool.length)];
+        used.add(head); used.add(tail);
+        snakes[head] = tail;
+        snakeHeads.push(head);
+        placed = true; break;
       }
+
       if (!placed) { ok = false; break; }
     }
     if (!ok) continue;
 
     if (hasCycle(snakes, ladders)) continue;
-
     return { snakes, ladders };
   }
 

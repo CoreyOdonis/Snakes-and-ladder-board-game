@@ -1,0 +1,151 @@
+Fix two issues in the Three.js Snakes and Ladders game:
+
+1. Snakes are clustered and overlapping visually
+2. Dice UI is blocking the board and must be repositioned
+
+---
+
+PART 1: EVENLY DISTRIBUTE SNAKES ACROSS THE BOARD
+
+Goal:
+Ensure snakes are spatially balanced across the board instead of clustered in one area.
+
+---
+
+1. Divide Board into Zones
+
+* Split the 10x10 board into 3 vertical zones:
+
+  * Left zone (columns 1–3)
+  * Middle zone (columns 4–7)
+  * Right zone (columns 8–10)
+
+* Ensure snakes are distributed across all zones
+
+---
+
+2. Placement Rules
+
+* Total snakes: 9
+
+Distribute as:
+
+* 3 snakes in left zone
+* 3 snakes in middle zone
+* 3 snakes in right zone
+
+---
+
+3. Distance Constraints
+
+* Minimum distance between snake heads: at least 8–12 tiles apart
+* Prevent overlapping paths:
+
+  * Snake paths must not intersect or heavily overlap visually
+* Ensure varied orientation:
+
+  * Some snakes vertical
+  * Some diagonal
+  * Some curved differently
+
+---
+
+4. Height Distribution (Game Balance)
+
+* Early game (1–30): max 2 snakes
+* Mid game (31–70): 5 snakes
+* Late game (71–100): 2 snakes
+
+Combine this with zone system:
+
+* Each zone should contain a mix of early/mid/late snakes
+
+---
+
+5. Path Generation
+
+* Use smooth curves (CatmullRomCurve3 or similar)
+* Add slight randomness but clamp within zone boundaries
+
+---
+
+6. Validation Function
+
+Create a function that:
+
+* Checks overlap between snakes
+* Ensures minimum spacing
+* Repositions snakes if constraints fail
+
+---
+
+PART 2: MOVE DICE UI TO LEFT SIDE
+
+Goal:
+Keep the board fully visible and uncluttered.
+
+---
+
+1. Create a Fixed UI Panel
+
+* Position a container on the left side:
+
+CSS:
+
+* position: absolute or fixed
+* left: 20px
+* top: 50%
+* transform: translateY(-50%)
+
+---
+
+2. Move Dice Elements
+
+* Move:
+
+  * Dice button
+  * Dice display
+
+into this left panel
+
+---
+
+3. Layout Styling
+
+* Stack elements vertically:
+
+  * Dice display (top)
+  * Roll button (below)
+
+* Add:
+
+  * semi-transparent background (dark)
+  * padding and rounded corners
+
+---
+
+4. Prevent Overlap
+
+* Ensure canvas (game board) has enough margin:
+
+  * Add left margin or resize canvas
+
+Example:
+canvas.style.marginLeft = "200px"
+
+---
+
+5. Responsive Behavior
+
+* On smaller screens:
+
+  * Move UI panel to bottom instead of left
+
+---
+
+FINAL GOAL:
+
+* Snakes appear evenly spread across entire board
+* No visual clustering or overlap
+* Board is fully visible at all times
+* Dice UI is cleanly placed on the left side without blocking gameplay

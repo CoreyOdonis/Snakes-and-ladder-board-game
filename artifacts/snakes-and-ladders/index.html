@@ -42,26 +42,28 @@
   <div id="screen-game" class="screen hidden">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Minimal HUD overlay -->
-    <div id="game-hud">
-      <div id="turn-banner">
-        <span id="turn-dot" class="turn-dot"></span>
-        <span id="turn-label">Waiting…</span>
-      </div>
-
-      <div id="player-panel"></div>
-
-      <div id="controls">
-        <div id="dice-area">
-          <div class="die" id="die1">?</div>
-          <div class="die" id="die2">?</div>
-        </div>
-        <button id="roll-btn" disabled>🎲 Roll Dice</button>
-        <div id="roll-result"></div>
-      </div>
-
-      <button id="btn-leave">Leave Game</button>
+    <!-- Top-centre: whose turn it is -->
+    <div id="turn-banner">
+      <span id="turn-dot" class="turn-dot"></span>
+      <span id="turn-label">Waiting…</span>
     </div>
+
+    <!-- Below banner: player score chips -->
+    <div id="player-panel"></div>
+
+    <!-- Left side panel: dice + roll button + last result -->
+    <div id="side-panel">
+      <div class="side-panel-label">Dice</div>
+      <div id="dice-area">
+        <div class="die" id="die1">?</div>
+        <div class="die" id="die2">?</div>
+      </div>
+      <button id="roll-btn" disabled>🎲 Roll</button>
+      <div id="roll-result"></div>
+    </div>
+
+    <!-- Bottom-right: leave -->
+    <button id="btn-leave">Leave Game</button>
   </div>
 
   <!-- Win screen overlay -->
