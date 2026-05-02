@@ -60,6 +60,17 @@ let boardBuilt               = false;
 let myMoveCount:    number   = 0;
 let gameCity:       string   = '';
 let pendingAutoJoin: boolean = false;
+let selectedMapId:   string  = 'lagos';
+
+interface ClientMap {
+  id: string; name: string; emoji: string;
+  description: string; flavor: string;
+  unlockXP: number; locked: boolean;
+}
+let availableMaps: ClientMap[] = [
+  { id: 'lagos', name: 'Lagos', emoji: '🇳🇬', description: 'The Hustler\'s Board',
+    flavor: 'Balanced snakes & ladders for all players.', unlockXP: 0, locked: false },
+];
 let socket:        any      = null;
 let stopConfetti:  (() => void) | null = null;
 let audioCtx:      AudioContext | null = null;
@@ -1216,9 +1227,11 @@ function getSocket() {
     if (!state.started) { showWaiting(state); return; }
 
     if (!boardBuilt) {
-      // Assign African city and reset move counter for this game
-      gameCity     = AFRICAN_CITIES[Math.floor(Math.random() * AFRICAN_CITIES.length)];
-      myMoveCount  = 0;
+      // Set city from map, reset move counter
+      const _mapEntry = availableMaps.find(m => m.id === state.mapId);
+      gameCity    = _mapEntry?.name
+        || (state.mapId ? state.mapId.charAt(0).toUpperCase() + state.mapId.slice(1) : 'Lagos');
+      myMoveCount = 0;
       // Apply server-generated layout before building the board
       if (state.layout) {
         SNAKES  = state.layout.snakes;
@@ -1674,6 +1687,71 @@ function launchConfetti(canvas: HTMLCanvasElement): () => void {
 }
 
 /* ══════════════════════════════════════════════════════════════
+   MAP PICKER
+══════════════════════════════════════════════════════════════ */
+async function fetchAndRenderMaps(): Promise<void> {
+  try {
+    const headers: Record<string, string> = {};
+    if (sessionToken) headers['Authorization'] = `Bearer ${sessionToken}`;
+    const res = await fetch('/api/maps', { headers });
+    if (!res.ok) return;
+    const { unlocked, locked } = await res.json();
+    availableMaps = [
+      ...(unlocked as any[]).map((m: any) => ({ ...m, locked: false })),
+      ...(locked   as any[]).map((m: any) => ({ ...m, locked: true  })),
+    ];
+    /* Keep selected map valid — fall back to Lagos if now locked */
+    if (!availableMaps.find(m => m.id === selectedMapId && !m.locked)) {
+      selectedMapId = 'lagos';
+    }
+  } catch { /* keep defaults */ }
+  renderMapPicker();
+}
+
+function renderMapPicker(): void {
+  const picker = document.getElementById('map-picker');
+  if (!picker) return;
+  picker.innerHTML = '';
+  availableMaps.forEach(map => {
+    const card = document.createElement('div');
+    card.className = 'map-card'
+      + (map.locked           ? ' locked'   : '')
+      + (map.id === selectedMapId ? ' selected' : '');
+
+    const top = document.createElement('div');
+    top.className = 'map-card-top';
+
+    const em = document.createElement('span');
+    em.className = 'map-card-emoji'; em.textContent = map.emoji;
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'map-card-name'; nameEl.textContent = map.name;
+
+    const descEl = document.createElement('div');
+    descEl.className = 'map-card-desc'; descEl.textContent = map.description;
+
+    top.append(em, nameEl);
+    card.append(top, descEl);
+
+    if (map.locked) {
+      const lockEl = document.createElement('div');
+      lockEl.className = 'map-card-lock';
+      lockEl.textContent = `🔒 ${map.unlockXP} XP`;
+      card.appendChild(lockEl);
+    }
+
+    if (!map.locked) {
+      card.addEventListener('click', () => {
+        selectedMapId = map.id;
+        renderMapPicker();
+      });
+    }
+
+    picker.appendChild(card);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
    GAME ACTIONS
 ══════════════════════════════════════════════════════════════ */
 function joinRoom() {
@@ -1682,9 +1760,11 @@ function joinRoom() {
   const country = (document.getElementById('input-country') as HTMLSelectElement).value;
   if (!name) { showError('Please enter your name.'); return; }
   if (!room)  { showError('Please enter a room code.'); return; }
+  const chosenMap = availableMaps.find(m => m.id === selectedMapId);
+  if (chosenMap?.locked) { showError('That map is locked. Earn more XP to unlock it.'); return; }
   myCountry = country;
   myRoomId  = room;
-  getSocket().emit('join_room', { roomId: room, playerName: name, country });
+  getSocket().emit('join_room', { roomId: room, playerName: name, country, mapId: selectedMapId });
 }
 
 function startGame()  { getSocket().emit('start_game'); }
@@ -1724,7 +1804,7 @@ function clearGameForNewMatch() {
   animating    = false;
   boardBuilt   = false;
   myMoveCount  = 0;
-  gameCity     = AFRICAN_CITIES[Math.floor(Math.random() * AFRICAN_CITIES.length)];
+  gameCity     = '';          // will be repopulated from room_state.mapId
   document.getElementById('win-screen')!.classList.add('hidden');
   stopConfetti?.(); stopConfetti = null;
 }
@@ -2032,6 +2112,9 @@ document.getElementById('btn-modal-skip')!.addEventListener('click', () => {
   }
 })();
 
+/* ── Fetch available maps on load ── */
+fetchAndRenderMaps();
+
 /* ══════════════════════════════════════════════════════════════
    SESSION / IDENTITY
 ══════════════════════════════════════════════════════════════ */
@@ -2087,6 +2170,8 @@ function updateProfileUI(): void {
     nameInput.readOnly = false;
     nameInput.classList.remove('input-locked');
   }
+  /* Refresh map picker based on updated XP */
+  fetchAndRenderMaps();
 }
 
 async function saveProfile(): Promise<void> {

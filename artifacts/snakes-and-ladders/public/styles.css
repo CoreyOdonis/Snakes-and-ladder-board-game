@@ -261,6 +261,52 @@ body {
   transform: translateY(-1px);
 }
 
+/* ── Map picker ── */
+.map-picker-label {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+  color: rgba(90,42,0,0.50); text-transform: uppercase;
+  align-self: flex-start; margin-bottom: -4px;
+}
+.map-picker {
+  display: flex; gap: 7px; width: 100%;
+}
+.map-card {
+  flex: 1; min-width: 0;
+  border: 2px solid rgba(180,110,20,0.30);
+  border-radius: 12px;
+  padding: 9px 6px 8px;
+  background: rgba(255,248,240,0.55);
+  text-align: center; cursor: pointer;
+  transition: all 0.15s;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  position: relative;
+}
+.map-card:not(.locked):hover {
+  border-color: #d4980a;
+  background: rgba(255,240,210,0.75);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 14px rgba(212,152,10,0.22);
+}
+.map-card.selected {
+  border-color: #d4980a;
+  background: rgba(255,240,200,0.85);
+  box-shadow: 0 0 0 3px rgba(212,152,10,0.20), 0 4px 14px rgba(212,152,10,0.25);
+}
+.map-card.locked {
+  opacity: 0.50;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+.map-card-top { display: flex; align-items: center; gap: 4px; }
+.map-card-emoji { font-size: 1.1rem; line-height: 1; }
+.map-card-name  { font-size: 0.82rem; font-weight: 700; color: #5a2a00; }
+.map-card-desc  { font-size: 0.64rem; color: #8a5530; line-height: 1.25; }
+.map-card-lock  {
+  font-size: 0.60rem; color: #c06030; font-weight: 700;
+  background: rgba(192,96,48,0.10); border-radius: 8px;
+  padding: 2px 5px; margin-top: 2px;
+}
+
 /* ── Waiting player list ── */
 #waiting-player-list { list-style: none; width: 100%; display: flex; flex-direction: column; gap: 8px; }
 #waiting-player-list li {

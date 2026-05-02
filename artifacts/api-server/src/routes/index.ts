@@ -3,6 +3,7 @@ import healthRouter from "./health";
 import leaderboardRouter from "./leaderboard";
 import authRouter from "./auth";
 import profileRouter from "./profile";
+import mapsRouter from "./maps";
 
 const router: IRouter = Router();
 
@@ -10,5 +11,6 @@ router.use(healthRouter);
 router.use(leaderboardRouter);
 router.use(authRouter);
 router.use(profileRouter);
+router.use(mapsRouter);
 
 export default router;

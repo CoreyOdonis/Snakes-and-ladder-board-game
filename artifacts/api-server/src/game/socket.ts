@@ -38,15 +38,16 @@ export function setupSocket(httpServer: HttpServer): void {
     /* ─────────────────────────────────────────────
        REGULAR GAME EVENTS
     ───────────────────────────────────────────── */
-    socket.on("join_room", ({ roomId, playerName, country }: { roomId: string; playerName: string; country?: string }) => {
-      const id  = roomId.toUpperCase().trim();
+    socket.on("join_room", ({ roomId, playerName, country, mapId }: { roomId: string; playerName: string; country?: string; mapId?: string }) => {
+      const id   = roomId.toUpperCase().trim();
       const ctry = (country ?? '').trim();
+      const mid  = (mapId ?? 'lagos').toLowerCase().trim();
       if (!id || !playerName?.trim()) {
         socket.emit("error", "Room code and name are required.");
         return;
       }
 
-      const room       = getOrCreateRoom(id, socket.id, playerName.trim(), ctry);
+      const room       = getOrCreateRoom(id, socket.id, playerName.trim(), ctry, mid);
       const joinResult = joinRoom(room, socket.id, playerName.trim(), ctry);
 
       if (!joinResult.ok) {

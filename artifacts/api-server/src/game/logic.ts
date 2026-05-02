@@ -57,6 +57,8 @@ function zoneCandidates(lo: number, hi: number, colLo: number, colHi: number): n
   return shuffle(out);
 }
 
+import { getMapById, generateLayoutForMap as _generateLayoutForMap } from './maps.js';
+
 export function generateLayout(): Layout {
   // Well-distributed fallback (3 / 3 / 3 across left / mid / right)
   const FALLBACK: Layout = {
@@ -173,6 +175,7 @@ export interface RoomState {
   hostId: string;
   lastEvent: string;
   layout: Layout;
+  mapId: string;
 }
 
 export interface RollResult {
@@ -197,6 +200,7 @@ export function getOrCreateRoom(
   hostId:   string,
   hostName: string,
   country:  string = '',
+  mapId:    string = 'lagos',
 ): RoomState {
   const existing = rooms.get(roomId);
   if (existing) return existing;
@@ -210,6 +214,7 @@ export function getOrCreateRoom(
     hostId,
     lastEvent: `${hostName} created room ${roomId}.`,
     layout: { snakes: {}, ladders: {} },
+    mapId: mapId.toLowerCase(),
   };
   rooms.set(roomId, room);
   return room;
@@ -249,7 +254,8 @@ export function startGame(
 
   room.started = true;
   room.currentIdx = 0;
-  room.layout = generateLayout();
+  const mapCfg = getMapById(room.mapId || 'lagos');
+  room.layout  = room.mapId === 'lagos' ? generateLayout() : _generateLayoutForMap(mapCfg);
   room.lastEvent = 'Game started! ' + room.players[0].name + ' goes first.';
   return { ok: true };
 }
