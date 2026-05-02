@@ -520,24 +520,41 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
 
   const dx = tP.x - hP.x, dz = tP.z - hP.z;
   const len = Math.sqrt(dx * dx + dz * dz);
-  const pX = -dz / len, pZ = dx / len;
-  const amp = Math.min(2.4, Math.max(0.9, len * 0.28));
+  const pX = -dz / len, pZ = dx / len; // perpendicular unit vector
 
-  const mid = new THREE.Vector3(hP.x + dx * 0.5, BOARD_TOP + tubeR * 0.85, hP.z + dz * 0.5);
-  const cp = (tx: number, tz: number, side: number, fy: number) =>
-    new THREE.Vector3(hP.x + dx * tx + pX * amp * side, BOARD_TOP + tubeR * fy, hP.z + dz * tz + pZ * amp * side);
+  // Board boundary clamp — keep body inside board with a margin = tube radius
+  const MARGIN = tubeR + 0.18;
+  const clampX = (v: number) => Math.max(-5 + MARGIN, Math.min(5 - MARGIN, v));
+  const clampZ = (v: number) => Math.max(-5 + MARGIN, Math.min(5 - MARGIN, v));
 
-  const curve = new THREE.CatmullRomCurve3([
-    hP,
-    cp(0.15, 0.15,  1, 1.1),
-    cp(0.38, 0.38,  1, 0.9),
-    mid,
-    cp(0.62, 0.62, -1, 0.8),
-    cp(0.85, 0.85, -1, 0.6),
-    tP,
-  ]);
+  // 1–3 S-bends chosen randomly; longer snakes get more bends
+  const bends = len > 5 ? 2 + Math.floor(Math.random() * 2)
+              : len > 2.5 ? 1 + Math.floor(Math.random() * 2)
+              : 1;
 
-  const tubeGeo = new THREE.TubeGeometry(curve, 80, tubeR, 12, false);
+  // Max lateral amplitude — scales with available space, capped to prevent board exit
+  const maxAmp = Math.min(1.6, 0.35 + len * 0.18 + Math.random() * 0.55);
+
+  // Build waypoints: head → (bends × 2 interior CPs) → tail
+  const pts: THREE.Vector3[] = [hP];
+  const steps = bends * 2;
+  for (let i = 0; i < steps; i++) {
+    const t      = (i + 1) / (steps + 1);
+    const side   = i % 2 === 0 ? 1 : -1;
+    // Taper amplitude toward the tail so it narrows gracefully
+    const taper  = 1 - t * 0.35;
+    const amp    = maxAmp * taper * (0.65 + Math.random() * 0.55);
+    const rawX   = hP.x + dx * t + pX * amp * side;
+    const rawZ   = hP.z + dz * t + pZ * amp * side;
+    // Vary height slightly for a 3-D coiling feel
+    const fy     = 0.55 + (1 - t) * 0.5 + Math.random() * 0.25;
+    pts.push(new THREE.Vector3(clampX(rawX), BOARD_TOP + tubeR * fy, clampZ(rawZ)));
+  }
+  pts.push(tP);
+
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
+  const tubeSegments = 40 + bends * 20;
+  const tubeGeo = new THREE.TubeGeometry(curve, tubeSegments, tubeR, 12, false);
   const snakeTex = makeSnakeTex(bodyHex, patHex);
   const bodyMat = new THREE.MeshStandardMaterial({
     map: snakeTex, color: new THREE.Color(bodyHex),
@@ -552,9 +569,9 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
     map: snakeTex, color: bodyHex, roughness: 0.44, metalness: 0.12, envMapIntensity: 0.8,
   });
   const headMesh = new THREE.Mesh(new THREE.SphereGeometry(tubeR * 1.55, 14, 10), headMat);
+  // Direction the head faces: away from the first interior control point
   const headDir = new THREE.Vector3(
-    hP.x - (hP.x + dx * 0.15 + pX * amp), 0,
-    hP.z - (hP.z + dz * 0.15 + pZ * amp)
+    hP.x - pts[1].x, 0, hP.z - pts[1].z
   ).normalize();
   headMesh.position.copy(hP).addScaledVector(headDir, tubeR * 0.5);
   headMesh.scale.set(1.0, 0.68, 1.45);
@@ -606,9 +623,9 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
       tongueMat));
   }
 
+  // Direction the tail cone points: away from the last interior control point
   const tailDir = new THREE.Vector3(
-    tP.x - (hP.x + dx * 0.85 - pX * amp), 0,
-    tP.z - (hP.z + dz * 0.85 - pZ * amp)
+    tP.x - pts[pts.length - 2].x, 0, tP.z - pts[pts.length - 2].z
   ).normalize();
   const tailCone = new THREE.Mesh(
     new THREE.ConeGeometry(tubeR * 0.7, tubeR * 2.2, 8),
