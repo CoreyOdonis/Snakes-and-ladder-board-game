@@ -45,5 +45,40 @@ function movePlayer(position) {
   }
 }
 
+function rollDice() {
+  const btn = document.getElementById('roll-btn');
+  const die1El = document.getElementById('die1');
+  const die2El = document.getElementById('die2');
+  const result = document.getElementById('roll-result');
+
+  btn.disabled = true;
+  die1El.classList.add('rolling');
+  die2El.classList.add('rolling');
+  result.textContent = '';
+
+  setTimeout(() => {
+    const d1 = Math.floor(Math.random() * 6) + 1;
+    const d2 = Math.floor(Math.random() * 6) + 1;
+    const total = d1 + d2;
+
+    die1El.textContent = d1;
+    die2El.textContent = d2;
+    die1El.classList.remove('rolling');
+    die2El.classList.remove('rolling');
+
+    const newPosition = playerPosition + total;
+    if (newPosition > 100) {
+      result.textContent = `Rolled ${d1} + ${d2} = ${total}. Can't move — would go past 100!`;
+    } else {
+      movePlayer(newPosition);
+      result.textContent = newPosition === 100
+        ? `Rolled ${d1} + ${d2} = ${total}. You reached 100 — you win!`
+        : `Rolled ${d1} + ${d2} = ${total}. Moved to ${newPosition}.`;
+    }
+
+    btn.disabled = newPosition === 100;
+  }, 300);
+}
+
 generateBoard();
 movePlayer(1);
