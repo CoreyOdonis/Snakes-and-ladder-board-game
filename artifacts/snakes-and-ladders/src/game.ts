@@ -792,7 +792,7 @@ function makeToken(colorHex: number): THREE.Group {
   rim.position.y = 0.092; rim.castShadow = true; group.add(rim);
 
   // Top face — slightly lighter, high gloss
-  const topColor = col.clone().multiplyScalar(1.25).clampLength(0, 1);
+  const topColor = col.clone().multiplyScalar(1.25);
   const topMat = new THREE.MeshPhysicalMaterial({
     color: topColor, roughness: 0.08, metalness: 0.35,
     clearcoat: 1.0, clearcoatRoughness: 0.02,
