@@ -55,10 +55,11 @@ const displayPos: Record<string,number>  = {};
 let animPlayers:   any[]    = [];
 let pendingState:  any      = null;
 let animating               = false;
-let myRoomId:      string   = '';
-let boardBuilt              = false;
-let myMoveCount:   number   = 0;
-let gameCity:      string   = '';
+let myRoomId:       string   = '';
+let boardBuilt               = false;
+let myMoveCount:    number   = 0;
+let gameCity:       string   = '';
+let pendingAutoJoin: boolean = false;
 let socket:        any      = null;
 let stopConfetti:  (() => void) | null = null;
 let audioCtx:      AudioContext | null = null;
@@ -1915,6 +1916,25 @@ function copyTournamentLink() {
   }).catch(() => prompt('Copy this link:', url));
 }
 
+function generateRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+function inviteFriendsFromLobby(): void {
+  const roomInput = document.getElementById('input-room') as HTMLInputElement;
+  if (!roomInput.value.trim()) {
+    roomInput.value = generateRoomCode();
+  }
+  const code = roomInput.value.trim();
+  const url  = `${location.origin}${location.pathname}?room=${code}`;
+  navigator.clipboard.writeText(url)
+    .catch(() => prompt('Copy this invite link:', url));
+  const t = document.getElementById('invite-lobby-toast')!;
+  t.classList.remove('hidden');
+  setTimeout(() => t.classList.add('hidden'), 2500);
+}
+
 function copyRoomLink() {
   const code = myRoomId || document.getElementById('display-room-code')?.textContent;
   const url  = `${location.origin}${location.pathname}?room=${code}`;
@@ -1932,6 +1952,7 @@ function copyRoomLink() {
 document.getElementById('btn-join')!.addEventListener('click', joinRoom);
 document.getElementById('btn-start')!.addEventListener('click', startGame);
 document.getElementById('btn-copy-link')!.addEventListener('click', copyRoomLink);
+document.getElementById('btn-invite-lobby')!.addEventListener('click', inviteFriendsFromLobby);
 document.getElementById('roll-btn')!.addEventListener('click', emitRoll);
 document.getElementById('btn-leave')!.addEventListener('click', leaveGame);
 document.getElementById('btn-play-again')!.addEventListener('click', () => {
@@ -1993,8 +2014,20 @@ document.getElementById('btn-modal-skip')!.addEventListener('click', () => {
     (document.getElementById('input-name') as HTMLInputElement)?.focus();
   }
   if (room) {
-    const el = document.getElementById('input-room') as HTMLInputElement;
-    if (el) el.value = room.toUpperCase();
+    const code   = room.toUpperCase();
+    const roomEl = document.getElementById('input-room') as HTMLInputElement;
+    if (roomEl) roomEl.value = code;
+
+    /* Show invite banner */
+    const banner = document.getElementById('invite-banner') as HTMLElement;
+    if (banner) {
+      banner.textContent = `📨 You've been invited! Room ${code} is ready — enter your name and join.`;
+      banner.classList.remove('hidden');
+    }
+
+    /* Mark for auto-join once session resolves (logged-in users) */
+    pendingAutoJoin = true;
+
     (document.getElementById('input-name') as HTMLInputElement)?.focus();
   }
 })();
@@ -2041,6 +2074,12 @@ function updateProfileUI(): void {
     if (loggedInUser.country) {
       countryInput.value = loggedInUser.country;
       myCountry = loggedInUser.country;
+    }
+
+    /* Auto-join if user arrived via an invite link */
+    if (pendingAutoJoin) {
+      pendingAutoJoin = false;
+      setTimeout(() => joinRoom(), 900);
     }
   } else {
     profileBar.classList.add('hidden');

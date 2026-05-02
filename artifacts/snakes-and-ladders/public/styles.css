@@ -230,6 +230,37 @@ body {
 .error-msg { color: #c0392b; font-size: 0.88rem; min-height: 1em; text-align: center; }
 .copy-toast { font-size: 0.85rem; color: #27ae60; font-weight: bold; }
 
+/* ── Invite banner (shown when arriving via invite link) ── */
+.invite-banner {
+  width: 100%;
+  background: linear-gradient(90deg, rgba(212,152,10,0.18), rgba(224,88,32,0.14));
+  border: 1px solid rgba(212,152,10,0.40);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 0.84rem; line-height: 1.45;
+  color: #e8c060;
+  font-family: 'Ubuntu', sans-serif;
+  text-align: center;
+  animation: invite-banner-in 0.35s ease both;
+}
+@keyframes invite-banner-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* ── Invite Friends button (join screen) ── */
+.btn-invite-lobby {
+  width: 100%;
+  padding: 10px 20px; border-radius: 10px;
+  background: transparent;
+  border: 2px solid rgba(212,152,10,0.50);
+  color: #d4980a;
+  font-family: 'Ubuntu', sans-serif; font-size: 0.9rem; font-weight: 700;
+  cursor: pointer; transition: all 0.15s; letter-spacing: 0.3px;
+}
+.btn-invite-lobby:hover {
+  background: rgba(212,152,10,0.12);
+  border-color: #d4980a;
+  transform: translateY(-1px);
+}
+
 /* ── Waiting player list ── */
 #waiting-player-list { list-style: none; width: 100%; display: flex; flex-direction: column; gap: 8px; }
 #waiting-player-list li {
