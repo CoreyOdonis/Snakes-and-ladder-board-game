@@ -133,6 +133,10 @@ const stmtUpdateLb = db.prepare<[string, string, number, number, number, number]
 
 const stmtDeleteLb = db.prepare<[number]>(`DELETE FROM leaderboard WHERE id = ?`);
 
+const stmtAddBonusXp = db.prepare<[number, number]>(`
+  UPDATE users SET xp = xp + ? WHERE id = ?
+`);
+
 const stmtTopLb = db.prepare<[number]>(`
   SELECT lb.userId, lb.username, lb.avatar, lb.country, lb.wins, lb.xp, lb.rankScore,
          u.gamesPlayed
@@ -215,7 +219,7 @@ export function createOrUpdateUser(
  */
 export function recordGameEnd(
   winnerName:  string,
-  allPlayers:  { name: string; country: string; avatar?: string }[],
+  allPlayers:  { name: string; country: string; avatar?: string; bonusXp?: number }[],
 ): void {
   const tx = db.transaction(() => {
     for (const p of allPlayers) {
@@ -228,7 +232,10 @@ export function recordGameEnd(
         const row = stmtAddGame.get(p.name, av, p.country) as { id: number } | undefined;
         userId = row?.id ?? (stmtGetUserByName.get(p.name) as any)?.id ?? 0;
       }
-      if (userId) updateLeaderboard(userId);
+      if (userId) {
+        if (p.bonusXp && p.bonusXp > 0) stmtAddBonusXp.run(p.bonusXp, userId);
+        updateLeaderboard(userId);
+      }
     }
   });
   tx();

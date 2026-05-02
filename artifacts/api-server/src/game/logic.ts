@@ -154,12 +154,14 @@ export function generateLayout(): Layout {
 }
 
 export interface Player {
-  id:       string;
-  name:     string;
-  color:    string;
-  country:  string;
-  position: number;
-  won:      boolean;
+  id:          string;
+  name:        string;
+  color:       string;
+  country:     string;
+  position:    number;
+  won:         boolean;
+  ladderCount: number;
+  snakeCount:  number;
 }
 
 export interface RoomState {
@@ -185,6 +187,7 @@ export interface RollResult {
   playerId: string;
   playerName: string;
   message: string;
+  xpGained: number;
 }
 
 export const rooms = new Map<string, RoomState>();
@@ -200,7 +203,7 @@ export function getOrCreateRoom(
 
   const room: RoomState = {
     roomId,
-    players: [{ id: hostId, name: hostName, color: COLORS[0], country, position: 1, won: false }],
+    players: [{ id: hostId, name: hostName, color: COLORS[0], country, position: 1, won: false, ladderCount: 0, snakeCount: 0 }],
     currentIdx: 0,
     started: false,
     gameOver: false,
@@ -223,12 +226,14 @@ export function joinRoom(
   if (room.players.length >= 4) return { ok: false, error: 'Room is full (max 4 players).' };
 
   room.players.push({
-    id: playerId,
-    name: playerName,
-    color: COLORS[room.players.length],
+    id:          playerId,
+    name:        playerName,
+    color:       COLORS[room.players.length],
     country,
-    position: 1,
-    won: false,
+    position:    1,
+    won:         false,
+    ladderCount: 0,
+    snakeCount:  0,
   });
   room.lastEvent = `${playerName} joined.`;
   return { ok: true };
@@ -272,6 +277,7 @@ export function rollDice(
     playerId: player.id,
     playerName: player.name,
     message: '',
+    xpGained: 0,
   };
 
   if (rolledTo > 100) {
@@ -292,12 +298,16 @@ export function rollDice(
     player.position = dest;
     result.ladder = dest;
     result.finalPosition = dest;
+    result.xpGained = 5;
+    player.ladderCount++;
     result.message = `${player.name} rolled ${d1}+${d2}=${total}, landed on ${rolledTo} — climbed ladder to ${dest}!`;
   } else if (snakes[rolledTo]) {
     const dest = snakes[rolledTo];
     player.position = dest;
     result.snake = dest;
     result.finalPosition = dest;
+    result.xpGained = 2;
+    player.snakeCount++;
     result.message = `${player.name} rolled ${d1}+${d2}=${total}, landed on ${rolledTo} — bitten by snake, slid to ${dest}!`;
   } else {
     result.message = `${player.name} rolled ${d1}+${d2}=${total}, moved to ${rolledTo}.`;

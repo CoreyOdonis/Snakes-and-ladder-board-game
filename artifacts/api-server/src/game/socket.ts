@@ -88,10 +88,26 @@ export function setupSocket(httpServer: HttpServer): void {
 
       if (result.result?.won) {
         const winnerName = result.result.playerName;
-        const allPlayers = room.players.map(p => ({ name: p.name, country: p.country ?? '' }));
+        const allPlayers = room.players.map(p => ({
+          name:     p.name,
+          country:  p.country ?? '',
+          bonusXp:  p.ladderCount * 5 + p.snakeCount * 2,
+        }));
         try {
           recordGameEnd(winnerName, allPlayers);
           io.emit("leaderboard_update", getTopPlayers(10));
+          // Notify each player of their XP breakdown
+          room.players.forEach(p => {
+            const isWinner = p.name === winnerName;
+            const baseXp   = isWinner ? 50 : 10;
+            const bonusXp  = p.ladderCount * 5 + p.snakeCount * 2;
+            io.to(p.id).emit("xp_awarded", {
+              baseXp,
+              bonusXp,
+              totalXp:  baseXp + bonusXp,
+              isWinner,
+            });
+          });
         } catch (e) {
           logger.warn({ err: e }, "Failed to update leaderboard");
         }

@@ -1168,6 +1168,35 @@ function playWinSound() {
 }
 
 /* ══════════════════════════════════════════════════════════════
+   XP HELPERS
+══════════════════════════════════════════════════════════════ */
+
+function showXpFloat(amount: number, label: string): void {
+  const layer = document.getElementById('xp-float-layer') ?? document.body;
+  const el    = document.createElement('div');
+  el.className   = 'xp-float';
+  el.textContent = `+${amount} XP`;
+  el.title       = label;
+  /* Scatter floats across the board area */
+  el.style.left = `${38 + Math.random() * 24}%`;
+  el.style.top  = `${28 + Math.random() * 30}%`;
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 2100);
+}
+
+function updateHudXpBar(): void {
+  const hud = document.getElementById('xp-hud') as HTMLElement | null;
+  if (!hud) return;
+  if (!loggedInUser) { hud.classList.add('hidden'); return; }
+  hud.classList.remove('hidden');
+  const level   = Math.floor(loggedInUser.xp / 100);
+  const xpInLvl = loggedInUser.xp % 100;
+  (document.getElementById('xp-hud-level') as HTMLElement).textContent = `Lvl ${level}`;
+  (document.getElementById('xp-hud-bar')   as HTMLElement).style.width = `${xpInLvl}%`;
+  (document.getElementById('xp-hud-text')  as HTMLElement).textContent = `${xpInLvl}/100`;
+}
+
+/* ══════════════════════════════════════════════════════════════
    SOCKET
 ══════════════════════════════════════════════════════════════ */
 function getSocket() {
@@ -1223,6 +1252,10 @@ function getSocket() {
     // Fade motion blur back out
     if (afterimagePass) afterimagePass.uniforms['damp'].value = 0.0;
     await animateMove(result);
+    /* Floating XP for ladder / snake — only for the player who rolled */
+    if ((result.xpGained ?? 0) > 0 && socket && result.playerId === socket.id) {
+      showXpFloat(result.xpGained, result.ladder ? '⬆️ Ladder!' : '🐍 Survived!');
+    }
   });
 
   socket.on('leaderboard_update', (entries: any[]) => {
@@ -1270,6 +1303,27 @@ function getSocket() {
   socket.on('tournament_complete', ({ champion }: any) => {
     inTournamentMatch = false;
     setTimeout(() => showTournamentComplete(champion), 2800);
+  });
+
+  socket.on('xp_awarded', async ({ baseXp, bonusXp, totalXp, isWinner }:
+    { baseXp: number; bonusXp: number; totalXp: number; isWinner: boolean }) => {
+    /* Big XP float — show total earned */
+    showXpFloat(totalXp, isWinner ? '🏆 Winner!' : '🎮 Played');
+    /* Re-fetch profile so the HUD + badge refresh with real persisted XP */
+    if (sessionToken) {
+      try {
+        const res = await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
+        if (res.ok) {
+          const { user } = await res.json();
+          loggedInUser = user;
+          updateProfileUI();
+          updateHudXpBar();
+        }
+      } catch { /* silent */ }
+    }
+    void baseXp; void bonusXp; /* suppress unused-var lint */
   });
 
   return socket;
@@ -1842,6 +1896,15 @@ function updateProfileUI(): void {
     document.getElementById('profile-username')!.textContent = loggedInUser.username;
     document.getElementById('profile-stats')!.textContent =
       `⭐ ${loggedInUser.xp} XP · 🏆 ${loggedInUser.wins} wins`;
+
+    /* Level badge in profile bar */
+    const level    = Math.floor(loggedInUser.xp / 100);
+    const lvlBadge = document.getElementById('profile-level-badge') as HTMLElement | null;
+    if (lvlBadge) {
+      lvlBadge.textContent = `Lvl ${level}`;
+      lvlBadge.classList.remove('hidden');
+    }
+    updateHudXpBar();
 
     nameInput.value    = loggedInUser.username;
     nameInput.readOnly = true;

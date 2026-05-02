@@ -1284,3 +1284,100 @@ button {
   .match-player-row { font-size: 0.72rem; padding: 7px 8px; gap: 5px; }
   .bracket-round-label { font-size: 0.52rem; }
 }
+
+/* ══════════════════════════════════════════════
+   XP FLOATING ANIMATIONS
+══════════════════════════════════════════════ */
+@keyframes xp-rise {
+  0%   { opacity: 1; transform: translateY(0)    scale(1);   }
+  60%  { opacity: 1; transform: translateY(-55px) scale(1.12); }
+  100% { opacity: 0; transform: translateY(-90px) scale(0.9); }
+}
+
+#xp-float-layer {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 9000;
+}
+
+.xp-float {
+  position: absolute;
+  pointer-events: none;
+  font-family: 'Cinzel Decorative', serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #f8c940;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.8), 0 0 20px rgba(248,201,64,0.55);
+  animation: xp-rise 1.9s ease-out forwards;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* ══════════════════════════════════════════════
+   MINI XP HUD (game screen)
+══════════════════════════════════════════════ */
+.xp-hud {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(20,8,0,0.84);
+  border: 1px solid rgba(232,160,16,0.38);
+  border-radius: 22px;
+  padding: 5px 14px;
+  z-index: 300;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+  transition: opacity 0.3s;
+}
+.xp-hud-level {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #f8c940;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.xp-hud-bar-wrap {
+  width: 88px; height: 7px;
+  background: rgba(255,255,255,0.12);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.xp-hud-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #f8c940, #e67e22);
+  border-radius: 4px;
+  transition: width 0.7s cubic-bezier(.22,1,.36,1);
+}
+.xp-hud-text {
+  font-size: 0.6rem;
+  color: rgba(255,255,255,0.5);
+  white-space: nowrap;
+  font-family: 'Ubuntu', sans-serif;
+}
+
+/* ══════════════════════════════════════════════
+   PROFILE BAR — level badge + name row
+══════════════════════════════════════════════ */
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.profile-level-badge {
+  display: inline-flex;
+  align-items: center;
+  background: linear-gradient(135deg, #f8c940, #e67e22);
+  color: #2c1a07;
+  font-family: 'Ubuntu', sans-serif;
+  font-size: 0.56rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 8px;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}

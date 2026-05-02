@@ -141,8 +141,8 @@ export function activateMatch(state: TournamentState, match: TMatch): string | n
   const room: RoomState = {
     roomId,
     players: [
-      { id: match.p1.id, name: match.p1.name, color: match.p1.color, position: 1, won: false },
-      { id: match.p2.id, name: match.p2.name, color: match.p2.color, position: 1, won: false },
+      { id: match.p1.id, name: match.p1.name, color: match.p1.color, position: 1, won: false, ladderCount: 0, snakeCount: 0 },
+      { id: match.p2.id, name: match.p2.name, color: match.p2.color, position: 1, won: false, ladderCount: 0, snakeCount: 0 },
     ],
     currentIdx: 0, started: true, gameOver: false,
     hostId:    match.p1.id,

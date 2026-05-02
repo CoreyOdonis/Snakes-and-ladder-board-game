@@ -24,7 +24,10 @@
         <div class="profile-bar-left">
           <span id="profile-avatar" class="profile-avatar-badge">?</span>
           <div class="profile-info">
-            <span id="profile-username" class="profile-username"></span>
+            <div class="profile-name-row">
+              <span id="profile-username" class="profile-username"></span>
+              <span id="profile-level-badge" class="profile-level-badge hidden">Lvl 0</span>
+            </div>
             <span id="profile-stats" class="profile-stats"></span>
           </div>
         </div>
@@ -217,6 +220,15 @@
     <!-- Below banner: player score chips -->
     <div id="player-panel"></div>
 
+    <!-- Mini XP bar (shown when logged in, during gameplay) -->
+    <div id="xp-hud" class="xp-hud hidden">
+      <span id="xp-hud-level" class="xp-hud-level">Lvl 0</span>
+      <div class="xp-hud-bar-wrap">
+        <div id="xp-hud-bar" class="xp-hud-bar" style="width:0%"></div>
+      </div>
+      <span id="xp-hud-text" class="xp-hud-text">0/100</span>
+    </div>
+
     <!-- Tournament match badge (top-right) -->
     <div id="tournament-match-badge" class="hidden"></div>
 
@@ -323,6 +335,9 @@
       <button class="win-btn" id="btn-play-again">Play Again</button>
     </div>
   </div>
+
+  <!-- Floating XP animation layer -->
+  <div id="xp-float-layer" aria-hidden="true"></div>
 
   <script type="module" src="/src/main.tsx"></script>
 </body>
