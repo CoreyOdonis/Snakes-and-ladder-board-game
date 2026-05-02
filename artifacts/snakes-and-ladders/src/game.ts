@@ -12,16 +12,8 @@ import { io } from 'socket.io-client';
 /* ══════════════════════════════════════════════════════════════
    GAME DATA
 ══════════════════════════════════════════════════════════════ */
-const LADDERS: Record<number,number> = {
-   2: 38,   7: 14,   8: 31,  15: 26,
-  21: 42,  28: 84,  36: 44,  51: 67,
-  71: 91,  78: 98,  87: 94,
-};
-const SNAKES: Record<number,number> = {
-  16:  6,  46: 25,  48: 30,  49: 11,
-  62: 19,  64: 60,  74: 53,  89: 68,
-  92: 88,  95: 75,  99: 80,
-};
+let LADDERS: Record<number,number> = {};
+let SNAKES:  Record<number,number> = {};
 const DICE_FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
 /* ══════════════════════════════════════════════════════════════
@@ -267,7 +259,7 @@ function initScene() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(W, H, false);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.60;
 
@@ -971,6 +963,11 @@ function getSocket() {
     if (!state.started) { showWaiting(state); return; }
 
     if (!boardBuilt) {
+      // Apply server-generated layout before building the board
+      if (state.layout) {
+        SNAKES  = state.layout.snakes;
+        LADDERS = state.layout.ladders;
+      }
       showGame();
       boardBuilt = true;
       requestAnimationFrame(() => {

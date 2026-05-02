@@ -1,16 +1,98 @@
 export const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#9b59b6'];
 
-export const LADDERS: Record<number, number> = {
-   2: 38,   7: 14,   8: 31,  15: 26,
-  21: 42,  28: 84,  36: 44,  51: 67,
-  71: 91,  78: 98,  87: 94,
-};
+export interface Layout {
+  snakes:  Record<number, number>;
+  ladders: Record<number, number>;
+}
 
-export const SNAKES: Record<number, number> = {
-  16:  6,  46: 25,  48: 30,  49: 11,
-  62: 19,  64: 60,  74: 53,  89: 68,
-  92: 88,  95: 75,  99: 80,
-};
+function randInt(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function hasCycle(snakes: Record<number, number>, ladders: Record<number, number>): boolean {
+  const allStarts = [
+    ...Object.keys(snakes).map(Number),
+    ...Object.keys(ladders).map(Number),
+  ];
+  for (const start of allStarts) {
+    const visited = new Set<number>();
+    let pos = start;
+    for (let step = 0; step < 60; step++) {
+      if (visited.has(pos)) return true;
+      visited.add(pos);
+      if (ladders[pos])     pos = ladders[pos];
+      else if (snakes[pos]) pos = snakes[pos];
+      else break;
+    }
+  }
+  return false;
+}
+
+export function generateLayout(): Layout {
+  const FALLBACK: Layout = {
+    ladders: { 2: 38, 7: 14, 8: 31, 15: 26, 28: 84 },
+    snakes:  { 16: 6, 46: 25, 48: 30, 49: 11, 62: 19, 64: 60, 74: 53, 89: 68, 99: 80 },
+  };
+
+  for (let attempt = 0; attempt < 5000; attempt++) {
+    const snakes:  Record<number, number> = {};
+    const ladders: Record<number, number> = {};
+    const used = new Set<number>([1, 100]);
+
+    // ── 5 ladders ──────────────────────────────────────────────
+    // 4 bottoms in 2–50, 1 bottom in 51–75 (for variety)
+    const ladderRanges = [[2, 50], [2, 50], [2, 50], [2, 50], [51, 75]];
+    let ok = true;
+    for (const [lo, hi] of ladderRanges) {
+      let placed = false;
+      for (let t = 0; t < 300; t++) {
+        const bottom = randInt(lo, hi);
+        const maxTop = Math.min(99, bottom + 55);
+        if (maxTop - bottom < 10) continue;
+        const top = randInt(bottom + 10, maxTop);
+        if (!used.has(bottom) && !used.has(top)) {
+          used.add(bottom); used.add(top);
+          ladders[bottom] = top;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) { ok = false; break; }
+    }
+    if (!ok) continue;
+
+    // ── 9 snakes ───────────────────────────────────────────────
+    // 7 heads in 30–80, 2 heads in 81–99 (late-game peril)
+    const snakeHeadRanges = [
+      [30, 80], [30, 80], [30, 80], [30, 80],
+      [30, 80], [30, 80], [30, 80],
+      [81, 99], [81, 99],
+    ];
+    for (const [lo, hi] of snakeHeadRanges) {
+      let placed = false;
+      for (let t = 0; t < 300; t++) {
+        const head = randInt(lo, hi);
+        const minTail = Math.max(2, head - 55);
+        if (head - minTail < 10) continue;
+        const tail = randInt(minTail, head - 10);
+        if (!used.has(head) && !used.has(tail)) {
+          used.add(head); used.add(tail);
+          snakes[head] = tail;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) { ok = false; break; }
+    }
+    if (!ok) continue;
+
+    if (hasCycle(snakes, ladders)) continue;
+
+    return { snakes, ladders };
+  }
+
+  return FALLBACK;
+}
 
 export interface Player {
   id: string;
@@ -28,6 +110,7 @@ export interface RoomState {
   gameOver: boolean;
   hostId: string;
   lastEvent: string;
+  layout: Layout;
 }
 
 export interface RollResult {
@@ -58,6 +141,7 @@ export function getOrCreateRoom(roomId: string, hostId: string, hostName: string
     gameOver: false,
     hostId,
     lastEvent: `${hostName} created room ${roomId}.`,
+    layout: { snakes: {}, ladders: {} },
   };
   rooms.set(roomId, room);
   return room;
@@ -93,6 +177,7 @@ export function startGame(
 
   room.started = true;
   room.currentIdx = 0;
+  room.layout = generateLayout();
   room.lastEvent = 'Game started! ' + room.players[0].name + ' goes first.';
   return { ok: true };
 }
@@ -134,14 +219,15 @@ export function rollDice(
   player.position = rolledTo;
   result.finalPosition = rolledTo;
 
-  if (LADDERS[rolledTo]) {
-    const dest = LADDERS[rolledTo];
+  const { ladders, snakes } = room.layout;
+  if (ladders[rolledTo]) {
+    const dest = ladders[rolledTo];
     player.position = dest;
     result.ladder = dest;
     result.finalPosition = dest;
     result.message = `${player.name} rolled ${d1}+${d2}=${total}, landed on ${rolledTo} — climbed ladder to ${dest}!`;
-  } else if (SNAKES[rolledTo]) {
-    const dest = SNAKES[rolledTo];
+  } else if (snakes[rolledTo]) {
+    const dest = snakes[rolledTo];
     player.position = dest;
     result.snake = dest;
     result.finalPosition = dest;
