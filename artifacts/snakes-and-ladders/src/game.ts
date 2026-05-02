@@ -16,6 +16,12 @@ let LADDERS: Record<number,number> = {};
 let SNAKES:  Record<number,number> = {};
 const DICE_FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
+const AFRICAN_CITIES = [
+  'Lagos', 'Nairobi', 'Accra', 'Cairo', 'Dakar',
+  'Johannesburg', 'Addis Ababa', 'Kigali', 'Abidjan', 'Luanda',
+  'Kampala', 'Dar es Salaam', 'Casablanca', 'Tunis', 'Harare',
+];
+
 /* ══════════════════════════════════════════════════════════════
    BOARD CONSTANTS
 ══════════════════════════════════════════════════════════════ */
@@ -51,6 +57,8 @@ let pendingState:  any      = null;
 let animating               = false;
 let myRoomId:      string   = '';
 let boardBuilt              = false;
+let myMoveCount:   number   = 0;
+let gameCity:      string   = '';
 let socket:        any      = null;
 let stopConfetti:  (() => void) | null = null;
 let audioCtx:      AudioContext | null = null;
@@ -1207,6 +1215,9 @@ function getSocket() {
     if (!state.started) { showWaiting(state); return; }
 
     if (!boardBuilt) {
+      // Assign African city and reset move counter for this game
+      gameCity     = AFRICAN_CITIES[Math.floor(Math.random() * AFRICAN_CITIES.length)];
+      myMoveCount  = 0;
       // Apply server-generated layout before building the board
       if (state.layout) {
         SNAKES  = state.layout.snakes;
@@ -1252,9 +1263,12 @@ function getSocket() {
     // Fade motion blur back out
     if (afterimagePass) afterimagePass.uniforms['damp'].value = 0.0;
     await animateMove(result);
-    /* Floating XP for ladder / snake — only for the player who rolled */
-    if ((result.xpGained ?? 0) > 0 && socket && result.playerId === socket.id) {
-      showXpFloat(result.xpGained, result.ladder ? '⬆️ Ladder!' : '🐍 Survived!');
+    /* Track moves + floating XP — only for the player who rolled */
+    if (socket && result.playerId === socket.id) {
+      myMoveCount++;
+      if ((result.xpGained ?? 0) > 0) {
+        showXpFloat(result.xpGained, result.ladder ? '⬆️ Ladder!' : '🐍 Survived!');
+      }
     }
   });
 
@@ -1496,6 +1510,93 @@ function showRollLog(result: any) {
   log.innerHTML = ''; log.appendChild(span);
 }
 
+/* ── Share helpers ─────────────────────────────── */
+function buildShareText(playerName: string, isWinner: boolean): string {
+  const city  = gameCity || 'African';
+  const moves = myMoveCount;
+  const link  = `${location.origin}${location.pathname}?room=${myRoomId}`;
+  if (isWinner) {
+    return `I survived the ${city} 🐍 and conquered the board in ${moves} moves! Think you can beat me?\n👉 ${link}`;
+  }
+  return `I played ${moves} moves on the ${city} 🪜 board! Can you beat the winner?\n👉 ${link}`;
+}
+
+function generateShareImage(playerName: string, isWinner: boolean): void {
+  const W = 630, H = 280;
+  const c   = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!;
+
+  /* Background */
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0,   '#2a0e04');
+  bg.addColorStop(0.5, '#4a1a08');
+  bg.addColorStop(1,   '#2a0e04');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  /* Border */
+  ctx.strokeStyle = '#d4980a'; ctx.lineWidth = 3;
+  ctx.strokeRect(4, 4, W - 8, H - 8);
+
+  /* Kente corner marks */
+  const corner = (x: number, y: number, sx: number, sy: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y + sy * 26); ctx.lineTo(x, y); ctx.lineTo(x + sx * 26, y);
+    ctx.strokeStyle = '#e8a010'; ctx.lineWidth = 3; ctx.stroke();
+  };
+  corner(14, 14,  1,  1); corner(W - 14, 14, -1,  1);
+  corner(14, H - 14, 1, -1); corner(W - 14, H - 14, -1, -1);
+
+  /* Header */
+  ctx.fillStyle = '#e8a010'; ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('SNAKES & LADDERS', 26, 36);
+  ctx.fillStyle = 'rgba(232,160,16,0.55)'; ctx.font = '12px sans-serif';
+  ctx.fillText(`${gameCity || 'African'} Board`, 26, 54);
+
+  /* Headline */
+  ctx.fillStyle = '#f5d890'; ctx.font = 'bold 30px Georgia, serif';
+  ctx.fillText(isWinner ? `${playerName} wins!` : `${playerName} played!`, 26, 105);
+
+  /* Sub */
+  ctx.fillStyle = 'rgba(220,180,100,0.80)'; ctx.font = '18px sans-serif';
+  ctx.fillText(isWinner ? `Conquered in ${myMoveCount} moves` : `Survived ${myMoveCount} moves`, 26, 138);
+
+  /* CTA */
+  ctx.fillStyle = 'rgba(220,180,100,0.55)'; ctx.font = '15px sans-serif';
+  ctx.fillText(isWinner ? 'Think you can beat me?' : 'Can you win where I fell short?', 26, 168);
+
+  /* Link */
+  const link = `${location.origin}${location.pathname}?room=${myRoomId}`;
+  ctx.fillStyle = '#c8b060'; ctx.font = '13px monospace';
+  ctx.fillText(link, 26, 202);
+
+  /* Divider */
+  ctx.strokeStyle = 'rgba(212,152,10,0.35)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(26, 214); ctx.lineTo(W - 26, 214); ctx.stroke();
+
+  /* Kente stripe */
+  const stripes = ['#c0392b','#d35400','#f39c12','#27ae60','#2980b9','#8e44ad'];
+  const sw = Math.floor((W - 52) / stripes.length);
+  stripes.forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(26 + i * sw, 222, sw - 1, 8); });
+
+  /* Footer */
+  ctx.fillStyle = 'rgba(200,160,60,0.40)'; ctx.font = '11px sans-serif';
+  ctx.fillText('Play now at ' + location.hostname, 26, 258);
+
+  /* Download */
+  c.toBlob(blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a   = Object.assign(document.createElement('a'), {
+      href:     url,
+      download: `snakes-ladders-${(gameCity || 'african').toLowerCase().replace(/\s+/g, '-')}.png`,
+    });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  });
+}
+
 function showWinScreen(player: any) {
   const ws = document.getElementById('win-screen')!;
   ws.classList.remove('hidden');
@@ -1514,6 +1615,31 @@ function showWinScreen(player: any) {
     btnEl.textContent = 'Play Again';
   }
   stopConfetti = launchConfetti(document.getElementById('confetti-canvas') as HTMLCanvasElement);
+
+  /* ── Share section ── */
+  const isMeWinner = !!(socket && player.id === socket.id);
+  const shareText  = buildShareText(player.name, isMeWinner);
+  document.getElementById('win-share-text')!.textContent = shareText;
+
+  const copyBtn = document.getElementById('btn-share-copy')!;
+  const imgBtn  = document.getElementById('btn-share-image')!;
+  const toast   = document.getElementById('share-copy-toast')!;
+
+  copyBtn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(shareText);
+    } catch {
+      /* Fallback: execCommand */
+      const ta = Object.assign(document.createElement('textarea'),
+        { value: shareText, style: 'position:fixed;opacity:0' });
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+    }
+    toast.classList.remove('hidden');
+    setTimeout(() => toast.classList.add('hidden'), 2500);
+  };
+
+  imgBtn.onclick = () => generateShareImage(player.name, isMeWinner);
 }
 
 function launchConfetti(canvas: HTMLCanvasElement): () => void {
@@ -1596,6 +1722,8 @@ function clearGameForNewMatch() {
   pendingState = null;
   animating    = false;
   boardBuilt   = false;
+  myMoveCount  = 0;
+  gameCity     = AFRICAN_CITIES[Math.floor(Math.random() * AFRICAN_CITIES.length)];
   document.getElementById('win-screen')!.classList.add('hidden');
   stopConfetti?.(); stopConfetti = null;
 }
