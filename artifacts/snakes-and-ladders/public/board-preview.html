@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Board Preview</title>
+<link rel="stylesheet" href="/styles.css"/>
+<style>
+  body { padding: 20px; }
+  #screen-game { display: flex !important; }
+</style>
+</head>
+<body>
+<div id="screen-game" class="screen">
+  <div id="turn-banner">
+    <span id="turn-dot" class="turn-dot" style="background:#e74c3c"></span>
+    <span id="turn-label">Board Preview</span>
+  </div>
+  <div id="controls">
+    <div id="dice-area">
+      <div class="die" id="die1">⚃</div>
+      <div class="die" id="die2">⚅</div>
+    </div>
+    <button id="roll-btn" disabled>🎲 Roll Dice</button>
+    <div id="roll-result"></div>
+  </div>
+  <div id="player-panel"></div>
+  <div id="board-wrap"><div id="board"></div></div>
+</div>
+<script>
+const LADDERS={2:38,7:14,8:31,15:26,21:42,28:84,36:44,51:67,71:91,78:98,87:94};
+const SNAKES={16:6,46:25,48:30,49:11,62:19,64:60,74:53,89:68,92:88,95:75,99:80};
+const cellMap={};
+
+function buildBoard(){
+  const board=document.getElementById('board');
+  board.innerHTML='';
+  for(let r=9;r>=0;r--){
+    const rn=r+1,rs=r*10+1;
+    const nums=Array.from({length:10},(_,c)=>rs+c);
+    if(r%2===1)nums.reverse();
+    nums.forEach((num,ci)=>{
+      const cell=document.createElement('div');
+      cell.className=`cell row-${rn} ${ci%2===0?'col-a':'col-b'}`;
+      if(LADDERS[num])cell.classList.add('ladder-start');
+      if(Object.values(LADDERS).includes(num))cell.classList.add('ladder-end');
+      if(SNAKES[num])cell.classList.add('snake-head');
+      if(Object.values(SNAKES).includes(num))cell.classList.add('snake-tail');
+      const lbl=document.createElement('span');lbl.className='cell-number';lbl.textContent=num;
+      cell.appendChild(lbl);cellMap[num]=cell;board.appendChild(cell);
+    });
+  }
+}
+
+const SNAKE_SPECIES=[
+  {body:'#2d6b1a',shade:'#163810',hi:'#60d040',belly:'#d0e858',eye:'#f0e020',pat:'rgba(8,28,3,0.38)'},
+  {body:'#8b1515',shade:'#500a0a',hi:'#c83030',belly:'#e8c080',eye:'#f5c000',pat:'rgba(40,5,5,0.40)'},
+  {body:'#1c2d50',shade:'#0a1828',hi:'#2855a0',belly:'#90b0e0',eye:'#ff8800',pat:'rgba(4,10,24,0.40)'},
+  {body:'#60480a',shade:'#382808',hi:'#a07828',belly:'#e0c880',eye:'#e8c000',pat:'rgba(22,12,0,0.45)'},
+  {body:'#1a1a1a',shade:'#080808',hi:'#3c3c3c',belly:'#c0c0a0',eye:'#ff5500',pat:'rgba(0,0,0,0.48)'},
+  {body:'#8a4018',shade:'#501808',hi:'#c07030',belly:'#e0c090',eye:'#ffc000',pat:'rgba(34,10,0,0.42)'},
+  {body:'#505820',shade:'#303610',hi:'#7a8038',belly:'#ccd870',eye:'#f0e000',pat:'rgba(14,16,0,0.40)'},
+  {body:'#6a1830',shade:'#3c0c1c',hi:'#a82858',belly:'#e090b0',eye:'#ff3030',pat:'rgba(24,5,10,0.40)'},
+  {body:'#3a5810',shade:'#203008',hi:'#609030',belly:'#c8d860',eye:'#e8e000',pat:'rgba(8,18,0,0.40)'},
+  {body:'#604820',shade:'#382a10',hi:'#987040',belly:'#e0cc90',eye:'#f0c000',pat:'rgba(22,14,0,0.42)'},
+  {body:'#2a5a38',shade:'#163020',hi:'#40a060',belly:'#b8e890',eye:'#ffee00',pat:'rgba(5,18,8,0.38)'},
+];
+
+function svgEl(tag,attrs){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));
+  return el;
+}
+
+function cellCenter(num){
+  const board=document.getElementById('board');
+  const br=board.getBoundingClientRect();
+  const cr=cellMap[num].getBoundingClientRect();
+  return{x:cr.left-br.left+cr.width/2,y:cr.top-br.top+cr.height/2};
+}
+
+function drawLadder(svg,from,to,BW){
+  const uid=Math.random().toString(36).slice(2,7);
+  const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy);
+  const ux=dx/len,uy=dy/len,px=-uy,py=ux;
+  const RW=Math.max(4,BW*0.115),RL=RW*2;
+  const defs=svgEl('defs',{});
+  const gid=`lg_${uid}`;
+  const grad=svgEl('linearGradient',{id:gid,gradientUnits:'userSpaceOnUse',x1:from.x+px*RW*2,y1:from.y+py*RW*2,x2:from.x-px*RW*2,y2:from.y-py*RW*2});
+  [{o:'0%',c:'#7a3a00'},{o:'18%',c:'#c07828'},{o:'40%',c:'#e09a40'},{o:'60%',c:'#e8b050'},{o:'82%',c:'#c07828'},{o:'100%',c:'#7a3a00'}]
+    .forEach(({o,c})=>grad.appendChild(svgEl('stop',{offset:o,'stop-color':c})));
+  defs.appendChild(grad);
+  const rgid=`rg_${uid}`;
+  const rgrad=svgEl('linearGradient',{id:rgid,gradientUnits:'userSpaceOnUse',x1:from.x+px*RW*2,y1:from.y+py*RW*2,x2:from.x-px*RW*2,y2:from.y-py*RW*2});
+  [{o:'0%',c:'#5a2800'},{o:'30%',c:'#b06020'},{o:'55%',c:'#d08030'},{o:'80%',c:'#b06020'},{o:'100%',c:'#5a2800'}]
+    .forEach(({o,c})=>rgrad.appendChild(svgEl('stop',{offset:o,'stop-color':c})));
+  defs.appendChild(rgrad);
+  svg.appendChild(defs);
+  const shOff=RW*0.7;
+  for(const s of[1,-1]){
+    svg.appendChild(svgEl('line',{x1:from.x+px*RW*2*s+shOff,y1:from.y+py*RW*2*s+shOff,x2:to.x+px*RW*2*s+shOff,y2:to.y+py*RW*2*s+shOff,stroke:'rgba(0,0,0,0.30)','stroke-width':String(RL+2),'stroke-linecap':'round'}));
+  }
+  for(const s of[1,-1]){
+    const ox=px*RW*2*s,oy=py*RW*2*s;
+    svg.appendChild(svgEl('line',{x1:from.x+ox,y1:from.y+oy,x2:to.x+ox,y2:to.y+oy,stroke:'#4a2000','stroke-width':String(RL+1),'stroke-linecap':'round'}));
+    svg.appendChild(svgEl('line',{x1:from.x+ox,y1:from.y+oy,x2:to.x+ox,y2:to.y+oy,stroke:`url(#${gid})`,'stroke-width':String(RL),'stroke-linecap':'round'}));
+    svg.appendChild(svgEl('line',{x1:from.x+ox,y1:from.y+oy,x2:to.x+ox,y2:to.y+oy,stroke:'rgba(255,240,180,0.40)','stroke-width':String(RL*0.28),'stroke-linecap':'round'}));
+  }
+  const rungs=Math.max(3,Math.floor(len/(BW*0.8)));
+  for(let i=1;i<rungs;i++){
+    const t=i/rungs,cx=from.x+dx*t,cy=from.y+dy*t;
+    const r1x=cx+px*RW*2.3,r1y=cy+py*RW*2.3,r2x=cx-px*RW*2.3,r2y=cy-py*RW*2.3;
+    svg.appendChild(svgEl('line',{x1:r1x+shOff*0.5,y1:r1y+shOff*0.5,x2:r2x+shOff*0.5,y2:r2y+shOff*0.5,stroke:'rgba(0,0,0,0.25)','stroke-width':String(RW*1.8),'stroke-linecap':'round'}));
+    svg.appendChild(svgEl('line',{x1:r1x,y1:r1y,x2:r2x,y2:r2y,stroke:'#3a1800','stroke-width':String(RW*1.7),'stroke-linecap':'round'}));
+    svg.appendChild(svgEl('line',{x1:r1x,y1:r1y,x2:r2x,y2:r2y,stroke:`url(#${rgid})`,'stroke-width':String(RW*1.3),'stroke-linecap':'round'}));
+    svg.appendChild(svgEl('line',{x1:r1x,y1:r1y,x2:r2x,y2:r2y,stroke:'rgba(255,240,180,0.45)','stroke-width':String(RW*0.38),'stroke-linecap':'round'}));
+    for(const bp of[[r1x,r1y],[r2x,r2y]]){
+      svg.appendChild(svgEl('circle',{cx:bp[0],cy:bp[1],r:String(RW*0.62),fill:'#888',stroke:'#444','stroke-width':'0.7'}));
+      svg.appendChild(svgEl('circle',{cx:bp[0]-RW*0.18,cy:bp[1]-RW*0.18,r:String(RW*0.22),fill:'rgba(255,255,255,0.6)'}));
+    }
+  }
+  for(const[ex,ey]of[[from.x,from.y],[to.x,to.y]]){
+    for(const s of[1,-1]){
+      svg.appendChild(svgEl('circle',{cx:ex+px*RW*2*s,cy:ey+py*RW*2*s,r:String(RL/2+0.5),fill:'#4a2000'}));
+      svg.appendChild(svgEl('circle',{cx:ex+px*RW*2*s,cy:ey+py*RW*2*s,r:String(RL/2),fill:`url(#${gid})`}));
+    }
+  }
+}
+
+function drawSnake(svg,from,to,idx,BW,svgW,svgH){
+  const uid=Math.random().toString(36).slice(2,7);
+  const col=SNAKE_SPECIES[idx%SNAKE_SPECIES.length];
+  const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy);
+  const ux=dx/len,uy=dy/len,px=-uy,py=ux;
+  const W=Math.max(5,Math.min(13,BW*0.19));
+  const amp=Math.min(42,Math.max(18,len*0.29));
+  const mx=from.x+dx*0.5,my=from.y+dy*0.5;
+  const c1x=from.x+dx*0.18+px*amp,c1y=from.y+dy*0.18+py*amp;
+  const c2x=from.x+dx*0.44+px*amp,c2y=from.y+dy*0.44+py*amp;
+  const c3x=from.x+dx*0.56-px*amp,c3y=from.y+dy*0.56-py*amp;
+  const c4x=from.x+dx*0.82-px*amp,c4y=from.y+dy*0.82-py*amp;
+  const pathD=`M ${from.x} ${from.y} C ${c1x} ${c1y},${c2x} ${c2y},${mx} ${my} C ${c3x} ${c3y},${c4x} ${c4y},${to.x} ${to.y}`;
+  const hdx=from.x-c1x,hdy=from.y-c1y,hlen=Math.hypot(hdx,hdy)||1;
+  const hux=hdx/hlen,huy=hdy/hlen,hpx=-huy,hpy=hux;
+
+  const defs=svgEl('defs',{});
+  const fid=`sf_${uid}`;
+  const filt=svgEl('filter',{id:fid,x:'-20%',y:'-20%',width:'140%',height:'140%'});
+  filt.appendChild(svgEl('feDropShadow',{dx:'2',dy:'3',stdDeviation:'3.5','flood-color':'rgba(0,0,0,0.55)'}));
+  defs.appendChild(filt);
+  const bgid=`bg_${uid}`;
+  const bgrad=svgEl('linearGradient',{id:bgid,gradientUnits:'userSpaceOnUse',x1:String(from.x+px*W),y1:String(from.y+py*W),x2:String(from.x-px*W),y2:String(from.y-py*W)});
+  [{o:'0%',c:col.shade},{o:'22%',c:col.body},{o:'50%',c:col.hi},{o:'78%',c:col.body},{o:'100%',c:col.shade}]
+    .forEach(({o,c})=>bgrad.appendChild(svgEl('stop',{offset:o,'stop-color':c})));
+  defs.appendChild(bgrad);
+  const patId=`sp_${uid}`;
+  const scS=Math.max(5,W*0.58);
+  const pat=svgEl('pattern',{id:patId,x:'0',y:'0',width:String(scS),height:String(scS*0.75),patternUnits:'userSpaceOnUse'});
+  pat.appendChild(svgEl('ellipse',{cx:String(scS*0.5),cy:String(scS*0.38),rx:String(scS*0.55),ry:String(scS*0.42),fill:col.pat,stroke:'rgba(0,0,0,0.08)','stroke-width':'0.4'}));
+  for(const ox of[0,scS]){
+    pat.appendChild(svgEl('ellipse',{cx:String(ox),cy:String(scS*0.88),rx:String(scS*0.55),ry:String(scS*0.42),fill:col.pat,stroke:'rgba(0,0,0,0.08)','stroke-width':'0.4'}));
+  }
+  defs.appendChild(pat);
+  const maskId=`sm_${uid}`;
+  const mask=svgEl('mask',{id:maskId});
+  mask.appendChild(svgEl('rect',{x:'0',y:'0',width:String(svgW),height:String(svgH),fill:'black'}));
+  mask.appendChild(svgEl('path',{d:pathD,stroke:'white','stroke-width':String(W*1.05),'stroke-linecap':'round',fill:'none'}));
+  defs.appendChild(mask);
+  svg.appendChild(defs);
+
+  svg.appendChild(svgEl('path',{d:pathD,fill:'none',stroke:'rgba(0,0,0,0.5)','stroke-width':String(W+6),'stroke-linecap':'round',filter:`url(#${fid})`}));
+  svg.appendChild(svgEl('path',{d:pathD,fill:'none',stroke:col.shade,'stroke-width':String(W+1.5),'stroke-linecap':'round'}));
+  svg.appendChild(svgEl('path',{d:pathD,fill:'none',stroke:`url(#${bgid})`,'stroke-width':String(W),'stroke-linecap':'round'}));
+  svg.appendChild(svgEl('rect',{x:'0',y:'0',width:String(svgW),height:String(svgH),fill:`url(#${patId})`,mask:`url(#${maskId})`,opacity:'0.58'}));
+  svg.appendChild(svgEl('path',{d:pathD,fill:'none',stroke:col.belly,'stroke-width':String(W*0.22),'stroke-linecap':'round',opacity:'0.45'}));
+  svg.appendChild(svgEl('path',{d:pathD,fill:'none',stroke:col.hi,'stroke-width':String(W*0.32),'stroke-linecap':'round',opacity:'0.55'}));
+  svg.appendChild(svgEl('circle',{cx:to.x,cy:to.y,r:String(W*0.38),fill:col.shade}));
+  svg.appendChild(svgEl('circle',{cx:to.x,cy:to.y,r:String(W*0.22),fill:col.body}));
+
+  const HS=W*1.05,HL=W*2.6;
+  const base={x:from.x-hux*W*0.4,y:from.y-huy*W*0.4};
+  const jaw={x:from.x+hux*W*0.9,y:from.y+huy*W*0.9};
+  const snout={x:from.x+hux*HL,y:from.y+huy*HL};
+  const bL={x:base.x+hpx*W*0.85,y:base.y+hpy*W*0.85};
+  const bR={x:base.x-hpx*W*0.85,y:base.y-hpy*W*0.85};
+  const jL={x:jaw.x+hpx*HS,y:jaw.y+hpy*HS};
+  const jR={x:jaw.x-hpx*HS,y:jaw.y-hpy*HS};
+  const headPath=`M ${bL.x} ${bL.y} L ${jL.x} ${jL.y} Q ${snout.x+hpx*HS*0.22} ${snout.y+hpy*HS*0.22} ${snout.x} ${snout.y} Q ${snout.x-hpx*HS*0.22} ${snout.y-hpy*HS*0.22} ${jR.x} ${jR.y} L ${bR.x} ${bR.y} Z`;
+  svg.appendChild(svgEl('path',{d:headPath,fill:'rgba(0,0,0,0.35)',transform:`translate(${hux*1.5+1} ${huy*1.5+2})`}));
+  svg.appendChild(svgEl('path',{d:headPath,fill:col.shade,stroke:'none'}));
+  const hgid=`hg_${uid}`;
+  const hdef=svgEl('defs',{});
+  const hgrad=svgEl('linearGradient',{id:hgid,gradientUnits:'userSpaceOnUse',x1:String(from.x+hpx*HS),y1:String(from.y+hpy*HS),x2:String(from.x-hpx*HS),y2:String(from.y-hpy*HS)});
+  [{o:'0%',c:col.shade},{o:'50%',c:col.hi},{o:'100%',c:col.shade}].forEach(({o,c})=>hgrad.appendChild(svgEl('stop',{offset:o,'stop-color':c})));
+  hdef.appendChild(hgrad);svg.appendChild(hdef);
+  svg.appendChild(svgEl('path',{d:headPath,fill:`url(#${hgid})`,stroke:col.shade,'stroke-width':'1',opacity:'0.9'}));
+  svg.appendChild(svgEl('path',{d:headPath,fill:`url(#${patId})`,opacity:'0.6'}));
+  svg.appendChild(svgEl('path',{d:headPath,fill:'none',stroke:col.shade,'stroke-width':'1.2'}));
+
+  const ER=W*0.36,eyeFwd=W*0.85,eyeSide=W*0.65;
+  for(const s of[1,-1]){
+    const ex=from.x+hux*eyeFwd+hpx*eyeSide*s;
+    const ey=from.y+huy*eyeFwd+hpy*eyeSide*s;
+    svg.appendChild(svgEl('circle',{cx:ex,cy:ey,r:String(ER*1.35),fill:'rgba(0,0,0,0.7)'}));
+    const eigid=`ei_${uid}_${s}`;
+    const eigdef=svgEl('defs',{});
+    const eigrad=svgEl('radialGradient',{id:eigid,cx:'40%',cy:'35%',r:'60%',fx:'30%',fy:'30%'});
+    [{o:'0%',c:'#ffe060'},{o:'55%',c:col.eye},{o:'100%',c:col.shade}].forEach(({o,c})=>eigrad.appendChild(svgEl('stop',{offset:o,'stop-color':c})));
+    eigdef.appendChild(eigrad);svg.appendChild(eigdef);
+    svg.appendChild(svgEl('circle',{cx:ex,cy:ey,r:String(ER),fill:`url(#${eigid})`}));
+    const slitAngle=Math.atan2(huy,hux)*180/Math.PI;
+    svg.appendChild(svgEl('ellipse',{cx:ex,cy:ey,rx:String(ER*0.17),ry:String(ER*0.82),fill:'#060606',transform:`rotate(${slitAngle} ${ex} ${ey})`}));
+    svg.appendChild(svgEl('circle',{cx:String(ex-hux*ER*0.28-hpx*ER*0.28*s),cy:String(ey-huy*ER*0.28-hpy*ER*0.28*s),r:String(ER*0.25),fill:'rgba(255,255,255,0.92)'}));
+  }
+  const tBase={x:from.x+hux*(HL+W*0.2),y:from.y+huy*(HL+W*0.2)};
+  const tMid={x:from.x+hux*(HL+W*1.1),y:from.y+huy*(HL+W*1.1)};
+  const tFL={x:tMid.x+hux*W*0.7+hpx*W*0.5,y:tMid.y+huy*W*0.7+hpy*W*0.5};
+  const tFR={x:tMid.x+hux*W*0.7-hpx*W*0.5,y:tMid.y+huy*W*0.7-hpy*W*0.5};
+  svg.appendChild(svgEl('path',{d:`M ${tBase.x} ${tBase.y} L ${tMid.x} ${tMid.y} L ${tFL.x} ${tFL.y} M ${tMid.x} ${tMid.y} L ${tFR.x} ${tFR.y}`,stroke:'#cc1111','stroke-width':String(W*0.22),fill:'none','stroke-linecap':'round'}));
+}
+
+function drawOverlay(){
+  const board=document.getElementById('board');
+  if(!board||!Object.keys(cellMap).length)return;
+  const br=board.getBoundingClientRect();
+  const BW=br.width/10;
+  const old=document.getElementById('overlay-svg');if(old)old.remove();
+  const svg=svgEl('svg',{id:'overlay-svg',width:br.width,height:br.height,style:'position:absolute;top:0;left:0;pointer-events:none;z-index:3;overflow:visible;'});
+  board.appendChild(svg);
+  Object.entries(LADDERS).forEach(([s,e])=>drawLadder(svg,cellCenter(+s),cellCenter(+e),BW));
+  const sk=Object.keys(SNAKES);
+  sk.forEach((h,idx)=>drawSnake(svg,cellCenter(+h),cellCenter(+SNAKES[+h]),idx,BW,br.width,br.height));
+}
+
+buildBoard();
+requestAnimationFrame(()=>requestAnimationFrame(drawOverlay));
+window.addEventListener('resize',drawOverlay);
+</script>
+</body>
+</html>

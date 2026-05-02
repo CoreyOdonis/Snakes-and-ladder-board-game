@@ -1,0 +1,162 @@
+Build a hyper-realistic 3D Snakes and Ladders board game using Three.js.
+
+The goal is to achieve cinematic, physically believable realism — NOT cartoon-style visuals.
+
+CORE REQUIREMENTS:
+
+1. RENDERING ENGINE
+
+* Use Three.js with WebGLRenderer
+* Enable physically correct lighting:
+  renderer.physicallyCorrectLights = true
+* Use ACESFilmicToneMapping for cinematic color grading
+* Enable soft shadows (PCFSoftShadowMap)
+
+2. BOARD DESIGN (REAL-WORLD MATERIALS)
+
+* The board should look like a real physical object placed on a surface
+
+* Use PBR (Physically Based Rendering) materials:
+
+  * Wood or polished hardwood base
+  * Slight imperfections (scratches, roughness variation)
+
+* Apply high-resolution textures (2K–4K):
+
+  * diffuse map
+  * normal map
+  * roughness map
+
+* Grid:
+
+  * Subtle engraved or printed numbers (not flat text)
+  * Slight ink bleed or wear for realism
+
+3. SNAKES (HYPER-REALISTIC)
+
+* Use realistic snake models (not flat graphics)
+
+* Apply:
+
+  * detailed scale textures
+  * normal maps for skin depth
+  * subtle reflectivity
+
+* Shape:
+
+  * Snakes should curve naturally across the board
+  * Head slightly raised
+  * Tail resting naturally
+
+* Optional animation:
+
+  * subtle breathing or micro-movement
+  * tongue flick every few seconds
+
+4. LADDERS (PHYSICAL OBJECTS)
+
+* Replace cartoon ladders with real wooden ladders:
+
+  * cylindrical rungs
+  * realistic wood grain
+  * slight imperfections
+
+* Add:
+
+  * ambient occlusion between rungs
+  * soft shadows on board
+
+5. PLAYER TOKENS
+
+* Use physical game pieces:
+
+  * polished plastic or glass pawns
+  * reflective material (MeshPhysicalMaterial)
+  * slight translucency for premium feel
+
+* Add:
+
+  * reflections
+  * contact shadows
+
+6. DICE (PHYSICS-BASED)
+
+* Create 3D dice with:
+
+  * rounded edges
+  * engraved dots
+  * slight wear
+
+* Use physics engine (Cannon.js or Rapier):
+
+  * Dice roll with real force and collision
+  * Result determined by final resting face
+
+7. LIGHTING (CRITICAL FOR REALISM)
+
+* Use HDRI environment map for reflections
+
+* Add:
+
+  * soft directional light (sunlight or room light)
+  * subtle ambient light
+  * contact shadows under objects
+
+* Optional:
+
+  * simulate indoor scene (table + warm lighting)
+    OR
+  * outdoor natural lighting
+
+8. CAMERA
+
+* Use perspective camera
+* Add:
+
+  * slight depth of field (focus on active player)
+  * smooth camera transitions between turns
+
+9. ENVIRONMENT
+
+* Place board on:
+
+  * wooden table OR stone surface
+* Add background blur (depth of field)
+* Optional props:
+
+  * coffee cup
+  * notebook
+  * subtle environment details
+
+10. INTERACTION
+
+* Smooth movement of player tokens across tiles
+* When landing on:
+
+  * ladder → animate upward movement along ladder
+  * snake → animate sliding down snake body
+
+11. PERFORMANCE
+
+* Use:
+
+  * texture compression
+  * optimized models (GLTF)
+  * lazy loading for assets
+
+12. UX OVERLAY (MINIMAL)
+
+* Keep UI minimal and clean:
+
+  * dice button
+  * player info
+* Do not break immersion with flat UI
+
+GOAL:
+The final result should feel like a real board game filmed in a cinematic scene — not a digital cartoon.
+
+OUTPUT:
+
+* Full working Three.js project
+* Modular code structure
+* Instructions for running in browser

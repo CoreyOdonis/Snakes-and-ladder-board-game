@@ -4,56 +4,61 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Snakes and Ladders</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <h1>🐍 Snakes &amp; Ladders 🪜</h1>
 
   <!-- Join screen -->
   <div id="screen-join" class="screen">
+    <h1 class="title">🐍 Snakes &amp; Ladders 🪜</h1>
     <div class="card">
       <h2>Join a Game</h2>
       <input id="input-name" type="text" placeholder="Your name" maxlength="16" />
       <input id="input-room" type="text" placeholder="Room code" maxlength="8" style="text-transform:uppercase" />
-      <button id="btn-join" onclick="joinRoom()">Join / Create Room</button>
+      <button id="btn-join">Join / Create Room</button>
       <p id="join-error" class="error-msg"></p>
     </div>
   </div>
 
   <!-- Waiting room -->
   <div id="screen-waiting" class="screen hidden">
+    <h1 class="title">🐍 Snakes &amp; Ladders 🪜</h1>
     <div class="card">
       <h2>Waiting Room</h2>
-      <p class="room-code-label">Room code: <strong id="display-room-code"></strong></p>
+      <p class="room-code-label">Room: <strong id="display-room-code"></strong></p>
       <ul id="waiting-player-list"></ul>
-      <button id="btn-start" class="hidden" onclick="startGame()">▶ Start Game</button>
-      <button id="btn-copy-link" onclick="copyRoomLink()">🔗 Copy Invite Link</button>
+      <button id="btn-start" class="hidden">▶ Start Game</button>
+      <button id="btn-copy-link">🔗 Copy Invite Link</button>
       <p id="copy-toast" class="copy-toast hidden">✓ Link copied!</p>
-      <p class="hint">Share the invite link or room code with friends.</p>
+      <p class="hint">Share the invite link with friends.</p>
     </div>
   </div>
 
-  <!-- Game screen -->
+  <!-- Game screen — Three.js canvas fills everything -->
   <div id="screen-game" class="screen hidden">
-    <div id="turn-banner">
-      <span id="turn-dot" class="turn-dot"></span>
-      <span id="turn-label">Waiting…</span>
-    </div>
+    <canvas id="game-canvas"></canvas>
 
-    <div id="controls">
-      <div id="dice-area">
-        <div class="die" id="die1">?</div>
-        <div class="die" id="die2">?</div>
+    <!-- Minimal HUD overlay -->
+    <div id="game-hud">
+      <div id="turn-banner">
+        <span id="turn-dot" class="turn-dot"></span>
+        <span id="turn-label">Waiting…</span>
       </div>
-      <button id="roll-btn" onclick="emitRoll()" disabled>🎲 Roll Dice</button>
-      <div id="roll-result"></div>
-    </div>
 
-    <div id="player-panel"></div>
-    <div id="board-wrap">
-      <div id="board"></div>
+      <div id="player-panel"></div>
+
+      <div id="controls">
+        <div id="dice-area">
+          <div class="die" id="die1">?</div>
+          <div class="die" id="die2">?</div>
+        </div>
+        <button id="roll-btn" disabled>🎲 Roll Dice</button>
+        <div id="roll-result"></div>
+      </div>
+
+      <button id="btn-leave">Leave Game</button>
     </div>
-    <button id="btn-leave" onclick="leaveGame()">Leave Game</button>
   </div>
 
   <!-- Win screen overlay -->
@@ -64,11 +69,10 @@
       <h2 class="win-title">Winner!</h2>
       <div id="win-name" class="win-name"></div>
       <p class="win-sub">Reached square 100!</p>
-      <button class="win-btn" onclick="leaveGame()">Play Again</button>
+      <button class="win-btn" id="btn-play-again">Play Again</button>
     </div>
   </div>
 
-  <script src="/socket.io.min.js"></script>
-  <script src="/script.js"></script>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
