@@ -106,6 +106,10 @@ const stmtGetUserByName = db.prepare<[string]>(`
   SELECT id, username, avatar, country, xp, wins, gamesPlayed FROM users WHERE username = ? COLLATE NOCASE
 `);
 
+const stmtUpdateProfile = db.prepare<[string, string, number]>(`
+  UPDATE users SET country = ?, avatar = ? WHERE id = ?
+`);
+
 const stmtCountLb = db.prepare<[]>(`SELECT COUNT(*) as cnt FROM leaderboard`);
 
 const stmtLowestLb = db.prepare<[]>(`
@@ -297,6 +301,29 @@ export function getSession(token: string): SessionUser | null {
 
 export function deleteSession(token: string): void {
   stmtDeleteSession.run(token);
+}
+
+/** Update a user's mutable profile fields (country + avatar color). */
+export function updateUserProfile(
+  userId: number,
+  data:   { country?: string; avatar?: string },
+): void {
+  const user = stmtGetUser.get(userId) as {
+    id: number; country: string; avatar: string;
+  } | undefined;
+  if (!user) return;
+  const country = data.country?.trim() ? data.country.trim() : user.country;
+  const avatar  = data.avatar?.trim()  ? data.avatar.trim()  : user.avatar;
+  stmtUpdateProfile.run(country, avatar, userId);
+  updateLeaderboard(userId);
+}
+
+/** Fetch a user by primary key. */
+export function getUserById(id: number): {
+  id: number; username: string; avatar: string; country: string;
+  xp: number; wins: number; gamesPlayed: number; createdAt: string;
+} | null {
+  return (stmtGetUser.get(id) as any) ?? null;
 }
 
 /** Returns the current top N leaderboard entries. */

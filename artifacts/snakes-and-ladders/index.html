@@ -254,6 +254,59 @@
   </div>
 
   <!-- ═══════════════════════════════════════════════
+       PROFILE PANEL OVERLAY
+  ═══════════════════════════════════════════════ -->
+  <div id="profile-panel" class="pp-panel hidden">
+    <div class="pp-header">
+      <span class="pp-title">👤 Profile</span>
+      <button id="btn-pp-close">✕</button>
+    </div>
+    <div class="pp-avatar-section">
+      <div id="pp-avatar-large" class="pp-avatar-large">?</div>
+      <div class="pp-name-country">
+        <span id="pp-username" class="pp-username"></span>
+        <span id="pp-country"  class="pp-country-label"></span>
+      </div>
+    </div>
+    <div class="pp-xp-section">
+      <div class="pp-level-row">
+        <span id="pp-level"   class="pp-level"></span>
+        <span id="pp-xp-text" class="pp-xp-text"></span>
+      </div>
+      <div class="pp-xp-bar-track">
+        <div id="pp-xp-bar" class="pp-xp-bar" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="pp-stats-grid">
+      <div class="pp-stat"><span id="pp-wins"    class="pp-stat-val"></span><span class="pp-stat-label">Wins</span></div>
+      <div class="pp-stat"><span id="pp-games"   class="pp-stat-val"></span><span class="pp-stat-label">Games</span></div>
+      <div class="pp-stat"><span id="pp-winrate" class="pp-stat-val"></span><span class="pp-stat-label">Win Rate</span></div>
+      <div class="pp-stat"><span id="pp-xp-stat" class="pp-stat-val"></span><span class="pp-stat-label">XP</span></div>
+    </div>
+    <div class="pp-color-section">
+      <span class="pp-color-label">Avatar Color</span>
+      <div id="pp-color-picker" class="pp-color-picker"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       ONBOARDING MODAL (first visit)
+  ═══════════════════════════════════════════════ -->
+  <div id="modal-onboard" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-title">Welcome, Explorer!</div>
+      <div class="modal-sub">Create a profile to track your XP, wins, and stats across every session.</div>
+      <div id="modal-avatar-circle" class="modal-avatar-circle">?</div>
+      <div id="modal-color-row" class="modal-color-row"></div>
+      <input id="modal-username" class="modal-input" type="text"
+             placeholder="Choose a username" maxlength="16" autocomplete="off" />
+      <p id="modal-error" class="error-msg"></p>
+      <button id="btn-modal-create" class="modal-btn-create">Create Profile</button>
+      <button id="btn-modal-skip"   class="modal-btn-skip">Skip — play as guest</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
        WIN SCREEN OVERLAY
   ═══════════════════════════════════════════════ -->
   <div id="win-screen" class="hidden">

@@ -73,10 +73,16 @@ let loggedInUser: {
 } | null = null;
 
 const SESSION_KEY   = 'sal_session_token';
-const AVATAR_COLORS = ['#e74c3c','#3498db','#2ecc71','#9b59b6','#e67e22','#1abc9c'];
-function avatarColor(name: string): string {
-  return AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
+const VISITED_KEY   = 'sal_visited';
+const SWATCH_COLORS = ['#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c','#3498db','#9b59b6','#e91e63'];
+const AVATAR_COLORS = SWATCH_COLORS;
+let   selectedAvatarColor = SWATCH_COLORS[5];
+
+function resolveAvatarColor(username: string, storedAvatar = 'auto'): string {
+  if (storedAvatar && storedAvatar.startsWith('#')) return storedAvatar;
+  return SWATCH_COLORS[(username.charCodeAt(0) || 0) % SWATCH_COLORS.length];
 }
+function avatarColor(name: string): string { return resolveAvatarColor(name); }
 
 /* ══════════════════════════════════════════════════════════════
    THREE.JS STATE
@@ -1728,6 +1734,15 @@ document.addEventListener('keydown', e => {
 /* ── Profile / session buttons ── */
 document.getElementById('btn-save-profile')!.addEventListener('click', saveProfile);
 document.getElementById('btn-logout')!.addEventListener('click', logout);
+document.getElementById('profile-avatar')!.addEventListener('click', openProfilePanel);
+document.getElementById('btn-pp-close')!.addEventListener('click', () => {
+  document.getElementById('profile-panel')!.classList.add('hidden');
+});
+document.getElementById('btn-modal-create')!.addEventListener('click', createProfileFromModal);
+document.getElementById('btn-modal-skip')!.addEventListener('click', () => {
+  localStorage.setItem(VISITED_KEY, '1');
+  closeOnboardingModal();
+});
 
 (function () {
   const params = new URLSearchParams(location.search);
@@ -1760,9 +1775,13 @@ function updateProfileUI(): void {
     profileBar.classList.remove('hidden');
     guestNudge.classList.add('hidden');
 
-    const avatarEl = document.getElementById('profile-avatar')!;
-    avatarEl.textContent = (loggedInUser.username[0] || '?').toUpperCase();
-    (avatarEl as HTMLElement).style.background = avatarColor(loggedInUser.username);
+    const color    = resolveAvatarColor(loggedInUser.username, loggedInUser.avatar);
+    selectedAvatarColor = color;
+    const avatarEl = document.getElementById('profile-avatar') as HTMLElement;
+    avatarEl.textContent   = (loggedInUser.username[0] || '?').toUpperCase();
+    avatarEl.style.background = color;
+    avatarEl.style.cursor  = 'pointer';
+    avatarEl.title         = 'View profile';
 
     document.getElementById('profile-username')!.textContent = loggedInUser.username;
     document.getElementById('profile-stats')!.textContent =
@@ -1797,7 +1816,7 @@ async function saveProfile(): Promise<void> {
     const res = await fetch('/api/auth/login', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ username: name, country }),
+      body:    JSON.stringify({ username: name, country, avatar: selectedAvatarColor }),
     });
     if (!res.ok) throw new Error('Server error');
     const { token, user } = await res.json();
@@ -1835,7 +1854,11 @@ async function logout(): Promise<void> {
 
 async function restoreSession(): Promise<void> {
   const token = localStorage.getItem(SESSION_KEY);
-  if (!token) { updateProfileUI(); return; }
+  if (!token) {
+    updateProfileUI();
+    if (!localStorage.getItem(VISITED_KEY)) setTimeout(showOnboardingModal, 700);
+    return;
+  }
   try {
     const res = await fetch('/api/auth/me', {
       headers: { Authorization: `Bearer ${token}` },
@@ -1852,3 +1875,154 @@ async function restoreSession(): Promise<void> {
 }
 
 restoreSession();
+
+/* ══════════════════════════════════════════════════════════════
+   COLOR PICKER HELPER
+══════════════════════════════════════════════════════════════ */
+
+function renderColorSwatches(
+  container: HTMLElement,
+  current:   string,
+  onPick:    (color: string) => void,
+): void {
+  container.innerHTML = '';
+  SWATCH_COLORS.forEach(color => {
+    const sw = document.createElement('button');
+    sw.className = 'color-swatch' + (color === current ? ' selected' : '');
+    sw.style.background = color;
+    sw.title = color;
+    sw.addEventListener('click', () => {
+      container.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+      sw.classList.add('selected');
+      onPick(color);
+    });
+    container.appendChild(sw);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PROFILE PANEL
+══════════════════════════════════════════════════════════════ */
+
+function openProfilePanel(): void {
+  if (!loggedInUser) return;
+  renderProfilePanel();
+  document.getElementById('profile-panel')!.classList.remove('hidden');
+}
+
+function renderProfilePanel(): void {
+  const u     = loggedInUser!;
+  const color = resolveAvatarColor(u.username, u.avatar);
+
+  const avatarEl = document.getElementById('pp-avatar-large') as HTMLElement;
+  avatarEl.textContent      = (u.username[0] || '?').toUpperCase();
+  avatarEl.style.background = color;
+
+  document.getElementById('pp-username')!.textContent = u.username;
+  document.getElementById('pp-country')!.textContent  = u.country || '🌍 No country set';
+
+  const level   = Math.floor(u.xp / 100) + 1;
+  const xpInLvl = u.xp % 100;
+  document.getElementById('pp-level')!.textContent   = `Level ${level}`;
+  document.getElementById('pp-xp-text')!.textContent = `${xpInLvl} / 100 XP`;
+  (document.getElementById('pp-xp-bar') as HTMLElement).style.width = `${xpInLvl}%`;
+
+  const winRate = u.gamesPlayed > 0 ? Math.round((u.wins / u.gamesPlayed) * 100) : 0;
+  document.getElementById('pp-wins')!.textContent    = String(u.wins);
+  document.getElementById('pp-games')!.textContent   = String(u.gamesPlayed);
+  document.getElementById('pp-winrate')!.textContent = `${winRate}%`;
+  document.getElementById('pp-xp-stat')!.textContent = String(u.xp);
+
+  const picker = document.getElementById('pp-color-picker')!;
+  renderColorSwatches(picker, color, async (newColor) => {
+    selectedAvatarColor           = newColor;
+    avatarEl.style.background     = newColor;
+    const pbAvatar = document.getElementById('profile-avatar') as HTMLElement;
+    if (pbAvatar) pbAvatar.style.background = newColor;
+    await persistAvatarColor(newColor);
+  });
+}
+
+async function persistAvatarColor(color: string): Promise<void> {
+  if (!sessionToken || !loggedInUser) return;
+  try {
+    const res = await fetch('/api/profile', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body:    JSON.stringify({ avatar: color }),
+    });
+    if (res.ok) {
+      const { user } = await res.json();
+      if (loggedInUser) loggedInUser.avatar = user?.avatar ?? color;
+    }
+  } catch { /* silent */ }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ONBOARDING MODAL
+══════════════════════════════════════════════════════════════ */
+
+function showOnboardingModal(): void {
+  localStorage.setItem(VISITED_KEY, '1');
+  const modal  = document.getElementById('modal-onboard')!;
+  const circle = document.getElementById('modal-avatar-circle') as HTMLElement;
+  circle.style.background = selectedAvatarColor;
+  circle.textContent      = '?';
+  modal.classList.remove('hidden');
+
+  const nameInput = document.getElementById('modal-username') as HTMLInputElement;
+  nameInput.value = '';
+  nameInput.addEventListener('input', () => {
+    const v = nameInput.value.trim();
+    circle.textContent = v ? v[0].toUpperCase() : '?';
+  }, { once: false });
+
+  const picker = document.getElementById('modal-color-row')!;
+  renderColorSwatches(picker, selectedAvatarColor, (color) => {
+    selectedAvatarColor     = color;
+    circle.style.background = color;
+  });
+}
+
+function closeOnboardingModal(): void {
+  document.getElementById('modal-onboard')!.classList.add('hidden');
+}
+
+async function createProfileFromModal(): Promise<void> {
+  const nameInput = document.getElementById('modal-username') as HTMLInputElement;
+  const name      = nameInput.value.trim();
+  const errorEl   = document.getElementById('modal-error') as HTMLElement;
+
+  if (!name) {
+    errorEl.textContent = 'Please enter a username.';
+    setTimeout(() => { errorEl.textContent = ''; }, 3000);
+    return;
+  }
+
+  const btn       = document.getElementById('btn-modal-create') as HTMLButtonElement;
+  btn.disabled    = true;
+  btn.textContent = 'Creating…';
+  errorEl.textContent = '';
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ username: name, avatar: selectedAvatarColor }),
+    });
+    if (!res.ok) throw new Error('server error');
+    const { token, user } = await res.json();
+    sessionToken = token;
+    loggedInUser = user;
+    myCountry    = user.country ?? '';
+    localStorage.setItem(SESSION_KEY, token);
+    closeOnboardingModal();
+    updateProfileUI();
+  } catch {
+    errorEl.textContent = 'Could not create profile. Try again.';
+    setTimeout(() => { errorEl.textContent = ''; }, 4000);
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = 'Create Profile';
+  }
+}
