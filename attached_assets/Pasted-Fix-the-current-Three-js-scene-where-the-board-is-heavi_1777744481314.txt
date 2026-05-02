@@ -1,0 +1,164 @@
+Fix the current Three.js scene where the board is heavily overexposed, washed out, and surrounded by a glowing haze.
+
+The goal is to remove the white glow, restore contrast, and make the board, snakes, and ladders clearly visible.
+
+---
+
+1. REMOVE GLOW / BLOOM EFFECT (CRITICAL)
+
+* If using postprocessing (EffectComposer):
+
+  * Disable UnrealBloomPass OR reduce it drastically:
+    bloomPass.strength = 0.1
+    bloomPass.threshold = 0.9
+    bloomPass.radius = 0.2
+
+* If unsure:
+
+  * Temporarily REMOVE all postprocessing passes
+
+Reason:
+The glow around the board indicates bloom is blowing out highlights.
+
+---
+
+2. FIX EXPOSURE (PRIMARY ISSUE)
+
+* Set tone mapping:
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+
+* Reduce exposure aggressively:
+  renderer.toneMappingExposure = 0.6
+
+Test range:
+0.5 → 0.8 (do NOT exceed 1.0)
+
+---
+
+3. HDRI / ENVIRONMENT LIGHT IS TOO STRONG
+
+* Reduce environment intensity:
+  scene.environmentIntensity = 0.2
+
+OR if using:
+envMapIntensity = 0.2 on materials
+
+* If still bright:
+  REMOVE environment map temporarily and test with only lights
+
+---
+
+4. REMOVE OR REDUCE AMBIENT LIGHT
+
+You likely have too much ambient light.
+
+* Set:
+  ambientLight.intensity = 0.15
+
+If scene still looks flat:
+
+* REMOVE ambient light completely and rely on directional + fill lights
+
+---
+
+5. REBUILD LIGHTING (CONTROLLED SETUP)
+
+Use ONLY this:
+
+// Key light
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.2)
+keyLight.position.set(5, 10, 5)
+
+// Fill light
+const fillLight = new THREE.DirectionalLight(0xffffff, 0.4)
+fillLight.position.set(-5, 5, -5)
+
+// Optional soft ambient
+const ambient = new THREE.AmbientLight(0xffffff, 0.15)
+
+DO NOT:
+
+* stack multiple strong lights
+* use intensity > 2
+
+---
+
+6. FIX BOARD MATERIAL (IT’S TOO BRIGHT)
+
+Your board is nearly pure white.
+
+* Change base color:
+  color: "#e8e4d8"  // slightly off-white
+
+* Increase roughness:
+  roughness: 0.7
+
+* Reduce reflectivity:
+  metalness: 0.0
+
+---
+
+7. ADD CONTRAST BACK
+
+Right now everything is the same brightness.
+
+* Darken:
+
+  * snakes (slightly darker gray/green)
+  * ladders (wood tone)
+
+* Keep board lighter than objects
+
+---
+
+8. REMOVE “FOG EFFECT” (IF PRESENT)
+
+Check for:
+scene.fog
+
+If exists:
+
+* REMOVE it OR reduce density heavily
+
+---
+
+9. CAMERA ADJUSTMENT
+
+* Move camera slightly closer
+* Reduce exposure feel by tightening framing
+
+Optional:
+camera.position.set(0, 8, 8)
+
+---
+
+10. DEBUG STEP (IMPORTANT)
+
+Temporarily:
+
+* Disable:
+
+  * environment map
+  * bloom
+  * ambient light
+
+Run ONLY:
+
+* one directional light
+
+Then reintroduce elements ONE BY ONE.
+
+---
+
+FINAL GOAL:
+
+* Board is clearly visible
+* No glowing haze around edges
+* Snakes and ladders are distinguishable
+* Scene looks like a real board under soft indoor lighting
+
+NOT:
+
+* glowing
+* washed out
+* foggy

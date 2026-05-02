@@ -267,17 +267,16 @@ function initScene() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(W, H, false);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 0.60;
 
   camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 100);
   camera.position.copy(CAMERA_BASE);
   camera.lookAt(0, 0, -0.5);
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x080408);
-  scene.fog = new THREE.FogExp2(0x080408, 0.032);
+  scene.background = new THREE.Color(0x0d0a10);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -296,7 +295,7 @@ function initScene() {
   composer.addPass(new RenderPass(scene, camera));
 
   // Subtle bloom: only blows out the brightest specular hot-spots
-  const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.22, 0.75, 0.86);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.08, 0.20, 0.92);
   composer.addPass(bloom);
 
   // Depth of field — camera at (0,16,11.5), board centre ≈ 20 world-units away
@@ -467,7 +466,7 @@ function createTable() {
 ══════════════════════════════════════════════════════════════ */
 function createBoard() {
   const sideTex = makeWoodTex(0x2a0800, 0x5a1a0c, 0x7a2e14, 256, 3, 1);
-  const sideMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.55, metalness: 0.06, envMapIntensity: 0.7 });
+  const sideMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.75, metalness: 0.0, envMapIntensity: 0.15 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(BOARD_SIZE, BOARD_THICKNESS, BOARD_SIZE), sideMat);
   body.castShadow = true;
   body.receiveShadow = true;
@@ -478,9 +477,9 @@ function createBoard() {
   const scratchTex = makeScratchTex(512);
   const surfMat = new THREE.MeshStandardMaterial({
     map: surfTex,
-    roughness: 0.44,
-    metalness: 0.02,
-    envMapIntensity: 0.30,
+    roughness: 0.72,
+    metalness: 0.0,
+    envMapIntensity: 0.10,
     roughnessMap: scratchTex,
   });
   const surf = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_SIZE, BOARD_SIZE), surfMat);
@@ -490,7 +489,7 @@ function createBoard() {
   scene.add(surf);
 
   // Gold border frame
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a020, roughness: 0.22, metalness: 0.82, envMapIntensity: 1.4 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a020, roughness: 0.35, metalness: 0.82, envMapIntensity: 0.5 });
   const BW = 0.14, BH = BOARD_THICKNESS * 0.55;
   [
     { p: [0, 0, 5 + BW / 2],    s: [BOARD_SIZE + BW * 2, BH, BW] },
@@ -504,7 +503,7 @@ function createBoard() {
     scene.add(m);
   });
 
-  const ornMat = new THREE.MeshStandardMaterial({ color: 0xffd060, roughness: 0.12, metalness: 0.92, envMapIntensity: 1.6 });
+  const ornMat = new THREE.MeshStandardMaterial({ color: 0xc89018, roughness: 0.40, metalness: 0.88, envMapIntensity: 0.5 });
   for (const [sx, sz] of [[-1,-1],[-1,1],[1,-1],[1,1]] as [number,number][]) {
     const orn = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), ornMat);
     orn.position.set(sx * (5 + BW / 2), BOARD_TOP + 0.06, sz * (5 + BW / 2));
@@ -587,7 +586,7 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
     scene.add(sock);
 
     const iris = new THREE.Mesh(new THREE.SphereGeometry(tubeR * 0.38, 8, 8),
-      new THREE.MeshStandardMaterial({ color: eyeHex, roughness: 0.15, metalness: 0.1, envMapIntensity: 2.0 }));
+      new THREE.MeshStandardMaterial({ color: eyeHex, roughness: 0.15, metalness: 0.1, envMapIntensity: 0.4 }));
     iris.position.copy(eBase).addScaledVector(headDir, tubeR * 0.08);
     scene.add(iris);
 
@@ -650,7 +649,7 @@ function makeLadder(fromCell: number, toCell: number) {
   const railTex = makeWoodTex(0x2a0e00, 0x6a2e10, 0x9a4e20, 256, 1, 6);
   const railMat = new THREE.MeshStandardMaterial({ map: railTex, roughness: 0.72, metalness: 0, envMapIntensity: 0.35 });
   const rungMat = new THREE.MeshStandardMaterial({ color: 0x8a4818, roughness: 0.78, metalness: 0.02 });
-  const boltMat = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.3, metalness: 0.92, envMapIntensity: 1.2 });
+  const boltMat = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.55, metalness: 0.80, envMapIntensity: 0.4 });
   const hlMat   = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.3, roughness: 0 });
 
   for (const side of [-1, 1]) {
@@ -703,10 +702,10 @@ function makeToken(colorHex: number): THREE.Group {
   const group = new THREE.Group();
   const col = new THREE.Color(colorHex);
   const mat = new THREE.MeshPhysicalMaterial({
-    color: col, roughness: 0.06, metalness: 0.18,
-    clearcoat: 1.0, clearcoatRoughness: 0.04,
-    transmission: 0.32, ior: 1.56, thickness: 0.35,
-    envMapIntensity: 2.5,
+    color: col, roughness: 0.10, metalness: 0.18,
+    clearcoat: 0.6, clearcoatRoughness: 0.08,
+    transmission: 0.22, ior: 1.52, thickness: 0.35,
+    envMapIntensity: 0.7,
   });
 
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.07, 18), mat);
