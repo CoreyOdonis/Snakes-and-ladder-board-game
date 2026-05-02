@@ -413,9 +413,9 @@ function triggerCameraShake(amplitude = 0.07) {
    LIGHTING
 ══════════════════════════════════════════════════════════════ */
 function setupLights() {
-  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x503020, 0.30));
+  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x503020, 0.10));
 
-  const key = new THREE.DirectionalLight(0xfff4e0, 1.6);
+  const key = new THREE.DirectionalLight(0xfff4e0, 0.65);
   key.position.set(8, 20, 14);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -425,25 +425,25 @@ function setupLights() {
   key.shadow.bias = -0.001;
   scene.add(key);
 
-  const fill = new THREE.PointLight(0xff5c14, 0.9, 28, 2);
+  const fill = new THREE.PointLight(0xff5c14, 0.30, 28, 2);
   fill.position.set(-8, 9, -4);
   scene.add(fill);
 
-  const rim = new THREE.PointLight(0x3060c0, 0.6, 22, 2);
+  const rim = new THREE.PointLight(0x3060c0, 0.18, 22, 2);
   rim.position.set(7, 6, -10);
   scene.add(rim);
 
-  const upl = new THREE.PointLight(0xffd070, 0.35, 12, 2);
+  const upl = new THREE.PointLight(0xffd070, 0.10, 12, 2);
   upl.position.set(0, -2, 0);
   scene.add(upl);
 
   // Volumetric-style gobo spots to suggest beam shafts
-  const spotA = new THREE.SpotLight(0xffecc0, 1.0, 30, Math.PI / 9, 0.55, 2);
+  const spotA = new THREE.SpotLight(0xffecc0, 0.35, 30, Math.PI / 9, 0.55, 2);
   spotA.position.set(6, 18, 10);
   spotA.target.position.set(0, 0, 0);
   scene.add(spotA); scene.add(spotA.target);
 
-  const spotB = new THREE.SpotLight(0xc0d8ff, 0.5, 22, Math.PI / 10, 0.6, 2);
+  const spotB = new THREE.SpotLight(0xc0d8ff, 0.16, 22, Math.PI / 10, 0.6, 2);
   spotB.position.set(-6, 14, -8);
   spotB.target.position.set(0, 0, 0);
   scene.add(spotB); scene.add(spotB.target);
