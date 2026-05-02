@@ -121,6 +121,25 @@ const AVATARS = [
   { emoji: '🔥', label: 'Fire',      xpReq: 500 },
 ];
 
+interface CityAvatarDef {
+  id: string; city: string; name: string;
+  emoji: string; color: string; description: string; unlockXP: number;
+}
+const CITY_AVATARS: CityAvatarDef[] = [
+  { id: 'lagos_hustler',    city: 'lagos',   name: 'Lagos Hustler',
+    emoji: '🦁', color: '#e07820',
+    description: 'The street-smart lion of Lagos. Fearless and unstoppable.',
+    unlockXP: 0 },
+  { id: 'nairobi_explorer', city: 'nairobi', name: 'Nairobi Explorer',
+    emoji: '🐘', color: '#4a7048',
+    description: 'Wise elephant of the Savanna. Patient, powerful, enduring.',
+    unlockXP: 200 },
+  { id: 'accra_trader',     city: 'accra',   name: 'Accra Gold Trader',
+    emoji: '🦅', color: '#d4980a',
+    description: 'The golden eagle of the Gold Coast. Swift and sovereign.',
+    unlockXP: 400 },
+];
+
 let selectedAvatarEmoji = AVATARS[0].emoji;
 let selectedAvatarColor = SWATCH_COLORS[5];
 
@@ -2286,6 +2305,64 @@ function renderAvatarGrid(
 }
 
 /* ══════════════════════════════════════════════════════════════
+   CITY AVATAR SECTION RENDERER
+══════════════════════════════════════════════════════════════ */
+
+function renderCityAvatarSection(
+  container: HTMLElement,
+  userXp:    number,
+  avatarEl:  HTMLElement,
+  onSelect:  () => void,
+): void {
+  container.innerHTML = '';
+  CITY_AVATARS.forEach(av => {
+    const owned    = userXp >= av.unlockXP;
+    const encoded  = encodeAvatar(av.emoji, av.color);
+    const isActive = selectedAvatarEmoji === av.emoji && selectedAvatarColor === av.color;
+
+    const card = document.createElement('div');
+    card.className = 'city-av-card'
+      + (!owned   ? ' locked'       : '')
+      + (isActive ? ' city-av-active' : '');
+    card.title = owned ? av.name : `🔒 Unlocks at ${av.unlockXP} XP`;
+    if (owned) card.style.setProperty('--cav-color', av.color);
+
+    const emojiEl = document.createElement('div');
+    emojiEl.className   = 'city-av-emoji';
+    emojiEl.textContent = owned ? av.emoji : '🔒';
+
+    const nameEl = document.createElement('div');
+    nameEl.className   = 'city-av-name';
+    nameEl.textContent = av.name;
+
+    const descEl = document.createElement('div');
+    descEl.className   = 'city-av-desc';
+    descEl.textContent = av.description;
+
+    card.append(emojiEl, nameEl, descEl);
+
+    if (!owned) {
+      const lockEl = document.createElement('div');
+      lockEl.className   = 'city-av-lock';
+      lockEl.textContent = `🔒 ${av.unlockXP} XP`;
+      card.appendChild(lockEl);
+    } else {
+      card.addEventListener('click', () => {
+        selectedAvatarEmoji = av.emoji;
+        selectedAvatarColor = av.color;
+        applyAvatarToEl(avatarEl, encoded, loggedInUser?.username ?? '');
+        const pb = document.getElementById('profile-avatar') as HTMLElement | null;
+        if (pb) applyAvatarToEl(pb, encoded, loggedInUser?.username ?? '');
+        persistAvatar(encoded);
+        onSelect();
+      });
+    }
+
+    container.appendChild(card);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
    COLOR PICKER HELPER
 ══════════════════════════════════════════════════════════════ */
 
@@ -2325,7 +2402,11 @@ function renderProfilePanel(): void {
   selectedAvatarEmoji = emoji;
   selectedAvatarColor = color;
 
-  const avatarEl = document.getElementById('pp-avatar-large') as HTMLElement;
+  const avatarEl   = document.getElementById('pp-avatar-large') as HTMLElement;
+  const citySection = document.getElementById('pp-city-av-section') as HTMLElement;
+  const grid       = document.getElementById('pp-avatar-grid')!;
+  const picker     = document.getElementById('pp-color-picker')!;
+
   applyAvatarToEl(avatarEl, u.avatar, u.username);
 
   document.getElementById('pp-username')!.textContent = u.username;
@@ -2343,27 +2424,32 @@ function renderProfilePanel(): void {
   document.getElementById('pp-winrate')!.textContent = `${winRate}%`;
   document.getElementById('pp-xp-stat')!.textContent = String(u.xp);
 
-  /* Avatar grid */
-  const grid = document.getElementById('pp-avatar-grid')!;
-  renderAvatarGrid(grid, selectedAvatarEmoji, u.xp, (newEmoji) => {
-    selectedAvatarEmoji = newEmoji;
-    const encoded = encodeAvatar(newEmoji, selectedAvatarColor);
-    applyAvatarToEl(avatarEl, encoded, u.username);
-    const pb = document.getElementById('profile-avatar') as HTMLElement;
-    if (pb) applyAvatarToEl(pb, encoded, u.username);
-    persistAvatar(encoded);
-  });
+  /* Re-render all picker sections (city avatars + emoji grid + color swatches) */
+  const refreshPickers = () => {
+    renderCityAvatarSection(citySection, u.xp, avatarEl, refreshPickers);
 
-  /* Color picker */
-  const picker = document.getElementById('pp-color-picker')!;
-  renderColorSwatches(picker, color, (newColor) => {
-    selectedAvatarColor = newColor;
-    const encoded = encodeAvatar(selectedAvatarEmoji, newColor);
-    applyAvatarToEl(avatarEl, encoded, u.username);
-    const pb = document.getElementById('profile-avatar') as HTMLElement;
-    if (pb) applyAvatarToEl(pb, encoded, u.username);
-    persistAvatar(encoded);
-  });
+    renderAvatarGrid(grid, selectedAvatarEmoji, u.xp, (newEmoji) => {
+      selectedAvatarEmoji = newEmoji;
+      const encoded = encodeAvatar(newEmoji, selectedAvatarColor);
+      applyAvatarToEl(avatarEl, encoded, u.username);
+      const pb = document.getElementById('profile-avatar') as HTMLElement;
+      if (pb) applyAvatarToEl(pb, encoded, u.username);
+      persistAvatar(encoded);
+      renderCityAvatarSection(citySection, u.xp, avatarEl, refreshPickers);
+    });
+
+    renderColorSwatches(picker, selectedAvatarColor, (newColor) => {
+      selectedAvatarColor = newColor;
+      const encoded = encodeAvatar(selectedAvatarEmoji, newColor);
+      applyAvatarToEl(avatarEl, encoded, u.username);
+      const pb = document.getElementById('profile-avatar') as HTMLElement;
+      if (pb) applyAvatarToEl(pb, encoded, u.username);
+      persistAvatar(encoded);
+      renderCityAvatarSection(citySection, u.xp, avatarEl, refreshPickers);
+    });
+  };
+
+  refreshPickers();
 }
 
 async function persistAvatar(encoded: string): Promise<void> {
