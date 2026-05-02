@@ -283,8 +283,10 @@
       <div class="pp-stat"><span id="pp-winrate" class="pp-stat-val"></span><span class="pp-stat-label">Win Rate</span></div>
       <div class="pp-stat"><span id="pp-xp-stat" class="pp-stat-val"></span><span class="pp-stat-label">XP</span></div>
     </div>
-    <div class="pp-color-section">
-      <span class="pp-color-label">Avatar Color</span>
+    <div class="pp-avatar-picker-section">
+      <span class="pp-color-label">Choose Avatar</span>
+      <div id="pp-avatar-grid" class="avatar-grid-container"></div>
+      <span class="pp-color-label" style="margin-top:6px">Background Color</span>
       <div id="pp-color-picker" class="pp-color-picker"></div>
     </div>
   </div>
@@ -296,7 +298,9 @@
     <div class="modal-card">
       <div class="modal-title">Welcome, Explorer!</div>
       <div class="modal-sub">Create a profile to track your XP, wins, and stats across every session.</div>
-      <div id="modal-avatar-circle" class="modal-avatar-circle">?</div>
+      <div id="modal-avatar-circle" class="modal-avatar-circle">🦁</div>
+      <div id="modal-avatar-grid" class="avatar-grid-container"></div>
+      <div class="modal-section-label">Background color</div>
       <div id="modal-color-row" class="modal-color-row"></div>
       <input id="modal-username" class="modal-input" type="text"
              placeholder="Choose a username" maxlength="16" autocomplete="off" />

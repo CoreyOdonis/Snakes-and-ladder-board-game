@@ -74,13 +74,63 @@ let loggedInUser: {
 
 const SESSION_KEY   = 'sal_session_token';
 const VISITED_KEY   = 'sal_visited';
-const SWATCH_COLORS = ['#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c','#3498db','#9b59b6','#e91e63'];
+const SWATCH_COLORS = ['#c0392b','#d35400','#f39c12','#27ae60','#16a085','#2980b9','#8e44ad','#2c3e50'];
 const AVATAR_COLORS = SWATCH_COLORS;
-let   selectedAvatarColor = SWATCH_COLORS[5];
+
+/* ── Avatar catalog (African-inspired, 4 XP tiers) ── */
+const AVATARS = [
+  // Tier 0 — always unlocked
+  { emoji: '🦁', label: 'Lion',      xpReq: 0   },
+  { emoji: '🐘', label: 'Elephant',  xpReq: 0   },
+  { emoji: '🦅', label: 'Eagle',     xpReq: 0   },
+  { emoji: '🦒', label: 'Giraffe',   xpReq: 0   },
+  // Tier 1 — 50 XP
+  { emoji: '🐆', label: 'Leopard',   xpReq: 50  },
+  { emoji: '🦓', label: 'Zebra',     xpReq: 50  },
+  { emoji: '🦜', label: 'Parrot',    xpReq: 50  },
+  { emoji: '🐊', label: 'Croc',      xpReq: 50  },
+  // Tier 2 — 150 XP
+  { emoji: '🦏', label: 'Rhino',     xpReq: 150 },
+  { emoji: '🦋', label: 'Butterfly', xpReq: 150 },
+  { emoji: '🌍', label: 'Africa',    xpReq: 150 },
+  { emoji: '🐉', label: 'Dragon',    xpReq: 150 },
+  // Tier 3 — 300 XP (rare)
+  { emoji: '🌟', label: 'Star',      xpReq: 300 },
+  { emoji: '👑', label: 'Crown',     xpReq: 300 },
+  { emoji: '⚡', label: 'Storm',     xpReq: 300 },
+  { emoji: '🔥', label: 'Fire',      xpReq: 500 },
+];
+
+let selectedAvatarEmoji = AVATARS[0].emoji;
+let selectedAvatarColor = SWATCH_COLORS[5];
+
+/* Parse stored avatar string ("🦁|#2980b9", "#hex", or "auto") */
+function parseAvatar(stored: string, username = ''): { emoji: string; color: string } {
+  if (stored && stored.includes('|')) {
+    const [e, c] = stored.split('|', 2);
+    return { emoji: e || '🦁', color: c || SWATCH_COLORS[5] };
+  }
+  if (stored && stored.startsWith('#')) return { emoji: '🦁', color: stored };
+  const fallback = username
+    ? SWATCH_COLORS[(username.charCodeAt(0) || 0) % SWATCH_COLORS.length]
+    : SWATCH_COLORS[5];
+  return { emoji: '🦁', color: fallback };
+}
+
+function encodeAvatar(emoji: string, color: string): string {
+  return `${emoji}|${color}`;
+}
+
+/* Apply avatar to any circle element */
+function applyAvatarToEl(el: HTMLElement, stored: string, username = ''): void {
+  const { emoji, color } = parseAvatar(stored, username);
+  el.textContent = emoji;
+  el.style.background = color;
+  el.classList.add('av-emoji');
+}
 
 function resolveAvatarColor(username: string, storedAvatar = 'auto'): string {
-  if (storedAvatar && storedAvatar.startsWith('#')) return storedAvatar;
-  return SWATCH_COLORS[(username.charCodeAt(0) || 0) % SWATCH_COLORS.length];
+  return parseAvatar(storedAvatar, username).color;
 }
 function avatarColor(name: string): string { return resolveAvatarColor(name); }
 
@@ -1249,15 +1299,12 @@ function renderLeaderboard(entries: any[]) {
     rankSpan.className = `lb-rank${e.rank <= 3 ? ` rank-${e.rank}` : ''}`;
     rankSpan.textContent = e.rank <= 3 ? RANK_MEDAL[e.rank - 1] : String(e.rank);
 
-    // Name with avatar initial
+    // Name with avatar
     const nameWrap = document.createElement('span');
     nameWrap.className = 'lb-name-wrap';
-    const AVATAR_COLORS = ['#e74c3c','#3498db','#2ecc71','#9b59b6','#e67e22','#1abc9c'];
-    const avatarColor = AVATAR_COLORS[(e.username.charCodeAt(0) || 0) % AVATAR_COLORS.length];
     const avatarEl = document.createElement('span');
     avatarEl.className = 'lb-avatar';
-    avatarEl.textContent = (e.username[0] || '?').toUpperCase();
-    avatarEl.style.background = avatarColor;
+    applyAvatarToEl(avatarEl, e.avatar || 'auto', e.username);
     const nameEl = document.createElement('span');
     nameEl.className = 'lb-name';
     nameEl.textContent = e.username;
@@ -1352,13 +1399,22 @@ function renderGame(state: any) {
     card.className = 'player-card';
     if (i === state.currentIdx) card.classList.add('active-card');
     if (p.won)                  card.classList.add('won-card');
-    const dot2 = document.createElement('div');
-    dot2.className = 'card-dot'; dot2.style.background = p.color;
+
+    const isSelf = p.id === socket?.id;
+    const avatarDot = document.createElement('div');
+    avatarDot.className = 'card-avatar';
+    if (isSelf && loggedInUser?.avatar) {
+      applyAvatarToEl(avatarDot, loggedInUser.avatar, loggedInUser.username);
+    } else {
+      avatarDot.style.background = p.color;
+      avatarDot.textContent = (p.name[0] || '?').toUpperCase();
+    }
+
     const label = document.createElement('span');
     label.textContent = p.won
       ? `${p.name} 🏆`
-      : `${p.name}${p.id === socket?.id ? ' (you)' : ''}: sq ${p.position}`;
-    card.appendChild(dot2); card.appendChild(label);
+      : `${p.name}${isSelf ? ' (you)' : ''}: sq ${p.position}`;
+    card.appendChild(avatarDot); card.appendChild(label);
     panel.appendChild(card);
   });
 }
@@ -1775,13 +1831,13 @@ function updateProfileUI(): void {
     profileBar.classList.remove('hidden');
     guestNudge.classList.add('hidden');
 
-    const color    = resolveAvatarColor(loggedInUser.username, loggedInUser.avatar);
+    const { emoji, color } = parseAvatar(loggedInUser.avatar, loggedInUser.username);
+    selectedAvatarEmoji = emoji;
     selectedAvatarColor = color;
     const avatarEl = document.getElementById('profile-avatar') as HTMLElement;
-    avatarEl.textContent   = (loggedInUser.username[0] || '?').toUpperCase();
-    avatarEl.style.background = color;
-    avatarEl.style.cursor  = 'pointer';
-    avatarEl.title         = 'View profile';
+    applyAvatarToEl(avatarEl, loggedInUser.avatar, loggedInUser.username);
+    avatarEl.style.cursor = 'pointer';
+    avatarEl.title        = 'View profile';
 
     document.getElementById('profile-username')!.textContent = loggedInUser.username;
     document.getElementById('profile-stats')!.textContent =
@@ -1816,7 +1872,7 @@ async function saveProfile(): Promise<void> {
     const res = await fetch('/api/auth/login', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ username: name, country, avatar: selectedAvatarColor }),
+      body:    JSON.stringify({ username: name, country, avatar: encodeAvatar(selectedAvatarEmoji, selectedAvatarColor) }),
     });
     if (!res.ok) throw new Error('Server error');
     const { token, user } = await res.json();
@@ -1877,6 +1933,44 @@ async function restoreSession(): Promise<void> {
 restoreSession();
 
 /* ══════════════════════════════════════════════════════════════
+   AVATAR GRID RENDERER
+══════════════════════════════════════════════════════════════ */
+
+function renderAvatarGrid(
+  container: HTMLElement,
+  currentEmoji: string,
+  userXp: number,
+  onPick: (emoji: string) => void,
+): void {
+  container.innerHTML = '';
+  AVATARS.forEach(av => {
+    const locked = av.xpReq > userXp;
+    const card   = document.createElement('button');
+    card.className = 'avatar-card' + (av.emoji === currentEmoji ? ' av-selected' : '');
+    card.disabled  = locked;
+    card.title     = locked ? `🔒 Unlocks at ${av.xpReq} XP` : av.label;
+
+    const em = document.createElement('span');
+    em.className   = 'avatar-card-emoji';
+    em.textContent = locked ? '🔒' : av.emoji;
+
+    const lbl = document.createElement('span');
+    lbl.className   = 'avatar-card-label';
+    lbl.textContent = locked ? `${av.xpReq} XP` : av.label;
+
+    card.append(em, lbl);
+    if (!locked) {
+      card.addEventListener('click', () => {
+        container.querySelectorAll('.avatar-card').forEach(c => c.classList.remove('av-selected'));
+        card.classList.add('av-selected');
+        onPick(av.emoji);
+      });
+    }
+    container.appendChild(card);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
    COLOR PICKER HELPER
 ══════════════════════════════════════════════════════════════ */
 
@@ -1911,12 +2005,13 @@ function openProfilePanel(): void {
 }
 
 function renderProfilePanel(): void {
-  const u     = loggedInUser!;
-  const color = resolveAvatarColor(u.username, u.avatar);
+  const u = loggedInUser!;
+  const { emoji, color } = parseAvatar(u.avatar, u.username);
+  selectedAvatarEmoji = emoji;
+  selectedAvatarColor = color;
 
   const avatarEl = document.getElementById('pp-avatar-large') as HTMLElement;
-  avatarEl.textContent      = (u.username[0] || '?').toUpperCase();
-  avatarEl.style.background = color;
+  applyAvatarToEl(avatarEl, u.avatar, u.username);
 
   document.getElementById('pp-username')!.textContent = u.username;
   document.getElementById('pp-country')!.textContent  = u.country || '🌍 No country set';
@@ -1933,27 +2028,40 @@ function renderProfilePanel(): void {
   document.getElementById('pp-winrate')!.textContent = `${winRate}%`;
   document.getElementById('pp-xp-stat')!.textContent = String(u.xp);
 
+  /* Avatar grid */
+  const grid = document.getElementById('pp-avatar-grid')!;
+  renderAvatarGrid(grid, selectedAvatarEmoji, u.xp, (newEmoji) => {
+    selectedAvatarEmoji = newEmoji;
+    const encoded = encodeAvatar(newEmoji, selectedAvatarColor);
+    applyAvatarToEl(avatarEl, encoded, u.username);
+    const pb = document.getElementById('profile-avatar') as HTMLElement;
+    if (pb) applyAvatarToEl(pb, encoded, u.username);
+    persistAvatar(encoded);
+  });
+
+  /* Color picker */
   const picker = document.getElementById('pp-color-picker')!;
-  renderColorSwatches(picker, color, async (newColor) => {
-    selectedAvatarColor           = newColor;
-    avatarEl.style.background     = newColor;
-    const pbAvatar = document.getElementById('profile-avatar') as HTMLElement;
-    if (pbAvatar) pbAvatar.style.background = newColor;
-    await persistAvatarColor(newColor);
+  renderColorSwatches(picker, color, (newColor) => {
+    selectedAvatarColor = newColor;
+    const encoded = encodeAvatar(selectedAvatarEmoji, newColor);
+    applyAvatarToEl(avatarEl, encoded, u.username);
+    const pb = document.getElementById('profile-avatar') as HTMLElement;
+    if (pb) applyAvatarToEl(pb, encoded, u.username);
+    persistAvatar(encoded);
   });
 }
 
-async function persistAvatarColor(color: string): Promise<void> {
+async function persistAvatar(encoded: string): Promise<void> {
   if (!sessionToken || !loggedInUser) return;
   try {
     const res = await fetch('/api/profile', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
-      body:    JSON.stringify({ avatar: color }),
+      body:    JSON.stringify({ avatar: encoded }),
     });
     if (res.ok) {
       const { user } = await res.json();
-      if (loggedInUser) loggedInUser.avatar = user?.avatar ?? color;
+      if (loggedInUser) loggedInUser.avatar = user?.avatar ?? encoded;
     }
   } catch { /* silent */ }
 }
@@ -1966,21 +2074,24 @@ function showOnboardingModal(): void {
   localStorage.setItem(VISITED_KEY, '1');
   const modal  = document.getElementById('modal-onboard')!;
   const circle = document.getElementById('modal-avatar-circle') as HTMLElement;
-  circle.style.background = selectedAvatarColor;
-  circle.textContent      = '?';
+  applyAvatarToEl(circle, encodeAvatar(selectedAvatarEmoji, selectedAvatarColor));
   modal.classList.remove('hidden');
 
   const nameInput = document.getElementById('modal-username') as HTMLInputElement;
   nameInput.value = '';
-  nameInput.addEventListener('input', () => {
-    const v = nameInput.value.trim();
-    circle.textContent = v ? v[0].toUpperCase() : '?';
-  }, { once: false });
 
-  const picker = document.getElementById('modal-color-row')!;
-  renderColorSwatches(picker, selectedAvatarColor, (color) => {
-    selectedAvatarColor     = color;
-    circle.style.background = color;
+  /* Avatar grid — guests start at 0 XP so only tier-0 unlocked */
+  const grid = document.getElementById('modal-avatar-grid')!;
+  renderAvatarGrid(grid, selectedAvatarEmoji, 0, (newEmoji) => {
+    selectedAvatarEmoji = newEmoji;
+    applyAvatarToEl(circle, encodeAvatar(newEmoji, selectedAvatarColor));
+  });
+
+  /* Color picker */
+  const colorRow = document.getElementById('modal-color-row')!;
+  renderColorSwatches(colorRow, selectedAvatarColor, (newColor) => {
+    selectedAvatarColor = newColor;
+    applyAvatarToEl(circle, encodeAvatar(selectedAvatarEmoji, newColor));
   });
 }
 
@@ -2008,7 +2119,7 @@ async function createProfileFromModal(): Promise<void> {
     const res = await fetch('/api/auth/login', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ username: name, avatar: selectedAvatarColor }),
+      body:    JSON.stringify({ username: name, avatar: encodeAvatar(selectedAvatarEmoji, selectedAvatarColor) }),
     });
     if (!res.ok) throw new Error('server error');
     const { token, user } = await res.json();
