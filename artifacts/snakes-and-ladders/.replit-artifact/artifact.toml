@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Snakes and Ladders"
+version = "1.0.0"
+id = "artifacts/snakes-and-ladders"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20835
+
+[services.development]
+run = "pnpm --filter @workspace/snakes-and-ladders run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/snakes-and-ladders", "run", "build" ]
+publicDir = "artifacts/snakes-and-ladders/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20835"
+BASE_PATH = "/"
