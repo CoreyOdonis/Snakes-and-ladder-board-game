@@ -106,6 +106,22 @@ button {
 }
 #btn-join:hover, #btn-start:hover { background: #5a3e28; }
 
+#btn-copy-link {
+  width: 100%;
+  background: transparent;
+  color: #3b2a1a;
+  border: 2px solid #9c8060;
+  font-size: 0.95rem;
+}
+#btn-copy-link:hover { background: #f0e8d4; border-color: #3b2a1a; }
+
+.copy-toast {
+  font-size: 0.83rem;
+  color: #27ae60;
+  font-weight: bold;
+  transition: opacity 0.3s;
+}
+
 #btn-leave {
   margin-top: 10px;
   background: transparent;

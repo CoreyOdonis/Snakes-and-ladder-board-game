@@ -134,11 +134,23 @@ function showWaiting(state) {
   });
 
   const startBtn = document.getElementById('btn-start');
-  if (socket.id === state.hostId && state.players.length >= 2) {
+  if (socket && socket.id === state.hostId) {
     startBtn.classList.remove('hidden');
   } else {
     startBtn.classList.add('hidden');
   }
+}
+
+function copyRoomLink() {
+  const code = myRoomId || document.getElementById('display-room-code').textContent;
+  const url = `${location.origin}${location.pathname}?room=${code}`;
+  navigator.clipboard.writeText(url).then(() => {
+    const toast = document.getElementById('copy-toast');
+    toast.classList.remove('hidden');
+    setTimeout(() => toast.classList.add('hidden'), 2500);
+  }).catch(() => {
+    prompt('Copy this link to invite friends:', url);
+  });
 }
 
 function showGame() {
@@ -345,3 +357,14 @@ document.addEventListener('keydown', e => {
     if (!document.getElementById('screen-join').classList.contains('hidden')) joinRoom();
   }
 });
+
+/* ── Auto-fill room code from URL param ── */
+(function () {
+  const params = new URLSearchParams(location.search);
+  const room = params.get('room');
+  if (room) {
+    const el = document.getElementById('input-room');
+    if (el) el.value = room.toUpperCase();
+    document.getElementById('input-name')?.focus();
+  }
+})();

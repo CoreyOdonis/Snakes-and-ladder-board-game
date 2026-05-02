@@ -88,7 +88,7 @@ export function startGame(
   requesterId: string,
 ): { ok: boolean; error?: string } {
   if (room.hostId !== requesterId) return { ok: false, error: 'Only the host can start.' };
-  if (room.players.length < 2) return { ok: false, error: 'Need at least 2 players.' };
+  if (room.players.length < 1) return { ok: false, error: 'No players in room.' };
   if (room.started) return { ok: false, error: 'Game already started.' };
 
   room.started = true;

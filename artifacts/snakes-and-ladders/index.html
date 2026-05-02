@@ -27,7 +27,9 @@
       <p class="room-code-label">Room code: <strong id="display-room-code"></strong></p>
       <ul id="waiting-player-list"></ul>
       <button id="btn-start" class="hidden" onclick="startGame()">Start Game</button>
-      <p class="hint">Share the room code with friends to join!</p>
+      <button id="btn-copy-link" onclick="copyRoomLink()">Copy Invite Link</button>
+      <p id="copy-toast" class="copy-toast hidden">Link copied!</p>
+      <p class="hint">Share the invite link or room code with friends.</p>
     </div>
   </div>
 
