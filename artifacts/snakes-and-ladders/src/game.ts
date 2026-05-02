@@ -579,11 +579,12 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
       .addScaledVector(sideV, tubeR * 0.9 * side)
       .add(new THREE.Vector3(0, tubeR * 0.38, 0));
 
-    scene.add(Object.assign(
-      new THREE.Mesh(new THREE.SphereGeometry(tubeR * 0.46, 8, 8),
-        new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 0.25, metalness: 0.1 })),
-      { position: eBase.clone() }
-    ));
+    const sock = new THREE.Mesh(
+      new THREE.SphereGeometry(tubeR * 0.46, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 0.25, metalness: 0.1 })
+    );
+    sock.position.copy(eBase);
+    scene.add(sock);
 
     const iris = new THREE.Mesh(new THREE.SphereGeometry(tubeR * 0.38, 8, 8),
       new THREE.MeshStandardMaterial({ color: eyeHex, roughness: 0.15, metalness: 0.1, envMapIntensity: 2.0 }));
