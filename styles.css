@@ -1,0 +1,56 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f1e8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 16px;
+  min-height: 100vh;
+}
+
+h1 {
+  font-size: 2rem;
+  color: #3b2a1a;
+  margin-bottom: 28px;
+  letter-spacing: 1px;
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  border: 3px solid #3b2a1a;
+  width: min(600px, 96vw);
+  aspect-ratio: 1;
+}
+
+.cell {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 4px 5px;
+  border: 1px solid #9c8060;
+  font-size: clamp(0.55rem, 1.5vw, 0.8rem);
+  font-weight: bold;
+  color: #3b2a1a;
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.cell:nth-child(odd) {
+  background: #f9f3e3;
+}
+
+.cell:nth-child(even) {
+  background: #d6c9a0;
+}
+
+.cell:hover {
+  background: #b5d4a8;
+  z-index: 1;
+}
