@@ -1,6 +1,12 @@
 // @ts-nocheck
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
+import { AfterimagePass } from 'three/examples/jsm/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { io } from 'socket.io-client';
 
 /* ══════════════════════════════════════════════════════════════
@@ -21,7 +27,7 @@ const DICE_FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 /* ══════════════════════════════════════════════════════════════
    BOARD CONSTANTS
 ══════════════════════════════════════════════════════════════ */
-const BOARD_SIZE      = 10;   // world units (10×10)
+const BOARD_SIZE      = 10;
 const BOARD_THICKNESS = 0.24;
 const BOARD_TOP       = BOARD_THICKNESS / 2;
 const TOKEN_HEIGHT    = BOARD_TOP + 0.05;
@@ -30,17 +36,17 @@ const TOKEN_HEIGHT    = BOARD_TOP + 0.05;
    SNAKE SPECIES  [bodyHex, patternHex, eyeHex, tubeRadius]
 ══════════════════════════════════════════════════════════════ */
 const SNAKE_SPECS = [
-  [0x2d6b1a, 0x0e2e08, 0xf0e020, 0.062], // Emerald tree boa
-  [0x8b1515, 0x3d0606, 0xf5c000, 0.070], // Red viper
-  [0x1c2d50, 0x080e1e, 0xff8800, 0.066], // King cobra
-  [0x60480a, 0x282004, 0xe8c000, 0.074], // Burmese python
-  [0x181818, 0x060606, 0xff5500, 0.068], // Black mamba
-  [0x8a4018, 0x3a1608, 0xffc000, 0.064], // Copperhead
-  [0x505820, 0x20240c, 0xf0e000, 0.066], // Timber rattler
-  [0x6a1830, 0x2c0a14, 0xff3030, 0.063], // Coral snake
-  [0x3a5810, 0x182408, 0xe8e000, 0.060], // Vine snake
-  [0x604820, 0x28180a, 0xf0c000, 0.072], // Reticulated python
-  [0x2a5a38, 0x0e2416, 0xffee00, 0.068], // Green anaconda
+  [0x2d6b1a, 0x0e2e08, 0xf0e020, 0.062],
+  [0x8b1515, 0x3d0606, 0xf5c000, 0.070],
+  [0x1c2d50, 0x080e1e, 0xff8800, 0.066],
+  [0x60480a, 0x282004, 0xe8c000, 0.074],
+  [0x181818, 0x060606, 0xff5500, 0.068],
+  [0x8a4018, 0x3a1608, 0xffc000, 0.064],
+  [0x505820, 0x20240c, 0xf0e000, 0.066],
+  [0x6a1830, 0x2c0a14, 0xff3030, 0.063],
+  [0x3a5810, 0x182408, 0xe8e000, 0.060],
+  [0x604820, 0x28180a, 0xf0c000, 0.072],
+  [0x2a5a38, 0x0e2416, 0xffee00, 0.068],
 ];
 
 /* ══════════════════════════════════════════════════════════════
@@ -63,6 +69,18 @@ let scene:    THREE.Scene;
 let camera:   THREE.PerspectiveCamera;
 let renderer: THREE.WebGLRenderer;
 const playerTokens: Record<string, THREE.Group> = {};
+
+// Post-processing
+let composer:       any = null;
+let afterimagePass: any = null;
+
+// Camera shake
+const CAMERA_BASE = new THREE.Vector3(0, 16, 11.5);
+let shakeAmp   = 0;
+
+// Dust particles
+let dustPoints: THREE.Points | null = null;
+let dustVel:    Float32Array | null = null;
 
 /* ══════════════════════════════════════════════════════════════
    COORDINATE MAPPING
@@ -151,21 +169,17 @@ function makeBoardTexture(): THREE.CanvasTexture {
     else if (ST.has(n))  bg = '#ffdd90';
     ctx.fillStyle = bg;
     ctx.fillRect(tx + 1, ty + 1, CS - 2, CS - 2);
-    // subtle horizontal grain
     ctx.fillStyle = 'rgba(0,0,0,0.016)';
     for (let gy = ty + 1; gy < ty + CS - 1; gy += 8)
       ctx.fillRect(tx + 1, gy, CS - 2, 1);
-    // border
     ctx.strokeStyle = 'rgba(48,20,4,0.3)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(tx + 0.75, ty + 0.75, CS - 1.5, CS - 1.5);
-    // cell number
     ctx.fillStyle = 'rgba(36,14,4,0.72)';
     ctx.font = `bold ${Math.round(CS * 0.2)}px sans-serif`;
     ctx.textAlign = 'right';
     ctx.fillText(String(n), tx + CS - 4, ty + 4);
   }
-  // default flipY=true is correct for PlaneGeometry rotated -π/2 around X
   return new THREE.CanvasTexture(c);
 }
 
@@ -194,7 +208,6 @@ function makeSnakeTex(bodyHex: number, patHex: number): THREE.CanvasTexture {
       ctx.strokeStyle = 'rgba(0,0,0,0.15)';
       ctx.lineWidth = 0.5;
       ctx.stroke();
-      // sheen highlight on each scale
       ctx.fillStyle = 'rgba(255,255,255,0.06)';
       ctx.beginPath();
       ctx.ellipse(cx, cy - SH2 * 0.15, SW * 0.3, SH2 * 0.22, 0, 0, Math.PI * 2);
@@ -207,34 +220,67 @@ function makeSnakeTex(bodyHex: number, patHex: number): THREE.CanvasTexture {
   return tex;
 }
 
+/* Procedural surface-imperfection roughness map with micro-scratches */
+function makeScratchTex(sz = 512): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = sz;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#888'; // mid gray = neutral roughness
+  ctx.fillRect(0, 0, sz, sz);
+  // Fine scratches
+  for (let i = 0; i < 55; i++) {
+    const x0 = Math.random() * sz, y0 = Math.random() * sz;
+    const len = Math.random() * 90 + 10;
+    const ang = Math.random() * Math.PI * 2;
+    const bright = Math.random() > 0.5;
+    const a = 0.04 + Math.random() * 0.12;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
+    ctx.strokeStyle = bright ? `rgba(220,220,220,${a})` : `rgba(40,40,40,${a})`;
+    ctx.lineWidth = Math.random() * 1.2 + 0.2;
+    ctx.stroke();
+  }
+  // Smudges / worn patches
+  for (let i = 0; i < 14; i++) {
+    const x = Math.random() * sz, y = Math.random() * sz;
+    const r = Math.random() * 35 + 8;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const dark = Math.random() > 0.5;
+    g.addColorStop(0, dark ? 'rgba(50,50,50,0.07)' : 'rgba(200,200,200,0.07)');
+    g.addColorStop(1, 'rgba(128,128,128,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
 /* ══════════════════════════════════════════════════════════════
    SCENE INIT
 ══════════════════════════════════════════════════════════════ */
 function initScene() {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-  // Use innerWidth/Height as fallback when canvas layout hasn't flushed yet
   const W = canvas.clientWidth  || window.innerWidth;
   const H = canvas.clientHeight || window.innerHeight;
 
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(W, H, false);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
 
   camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 100);
-  camera.position.set(0, 16, 11.5);
+  camera.position.copy(CAMERA_BASE);
   camera.lookAt(0, 0, -0.5);
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x080408);
   scene.fog = new THREE.FogExp2(0x080408, 0.032);
 
-  // PBR environment for reflections on glass tokens
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.06).texture;
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
   pmrem.dispose();
 
@@ -243,19 +289,124 @@ function initScene() {
   createBoard();
   createSnakes();
   createLadders();
+  createDustParticles();
 
-  // Render loop
+  /* ── Post-processing pipeline ───────────────────────────── */
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+
+  // Subtle bloom: only blows out the brightest specular hot-spots
+  const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.22, 0.75, 0.86);
+  composer.addPass(bloom);
+
+  // Depth of field — camera at (0,16,11.5), board centre ≈ 20 world-units away
+  const bokeh = new BokehPass(scene, camera, { focus: 20.0, aperture: 0.000019, maxblur: 0.007 });
+  composer.addPass(bokeh);
+
+  // After-image (motion blur during dice roll); damp=0 = no smear at rest
+  afterimagePass = new AfterimagePass(0.0);
+  composer.addPass(afterimagePass);
+
+  // Final sRGB output pass
+  composer.addPass(new OutputPass());
+
+  /* ── Render loop ────────────────────────────────────────── */
   (function loop() {
     requestAnimationFrame(loop);
-    renderer.render(scene, camera);
+
+    // Camera shake (decays exponentially)
+    if (shakeAmp > 0.0003) {
+      const t = performance.now() * 0.013;
+      camera.position.x = CAMERA_BASE.x + Math.sin(t * 13.7) * shakeAmp;
+      camera.position.y = CAMERA_BASE.y + Math.sin(t *  9.1) * shakeAmp * 0.35;
+      camera.position.z = CAMERA_BASE.z + Math.cos(t * 11.3) * shakeAmp;
+      shakeAmp *= 0.86;
+    } else {
+      camera.position.copy(CAMERA_BASE);
+      shakeAmp = 0;
+    }
+
+    // Animate dust particles
+    if (dustPoints && dustVel) {
+      const pos = dustPoints.geometry.attributes.position.array as Float32Array;
+      const N3  = pos.length;
+      for (let i = 0; i < N3; i += 3) {
+        pos[i]   += dustVel[i];
+        pos[i+1] += dustVel[i+1];
+        pos[i+2] += dustVel[i+2];
+        dustVel[i]   += (Math.random() - 0.5) * 0.00018;
+        dustVel[i+1] += (Math.random() - 0.5) * 0.00007;
+        dustVel[i+2] += (Math.random() - 0.5) * 0.00018;
+        dustVel[i]   = Math.max(-0.003, Math.min(0.003, dustVel[i]));
+        dustVel[i+1] = Math.max(-0.0012, Math.min(0.0012, dustVel[i+1]));
+        dustVel[i+2] = Math.max(-0.003, Math.min(0.003, dustVel[i+2]));
+        if (pos[i]   >  9) pos[i]   = -9;
+        if (pos[i]   < -9) pos[i]   =  9;
+        if (pos[i+1] > 13) pos[i+1] =  0.4;
+        if (pos[i+1] <  0.4) pos[i+1] = 13;
+        if (pos[i+2] >  9) pos[i+2] = -9;
+        if (pos[i+2] < -9) pos[i+2] =  9;
+      }
+      dustPoints.geometry.attributes.position.needsUpdate = true;
+    }
+
+    composer.render();
   })();
 
   window.addEventListener('resize', () => {
-    const W = canvas.clientWidth, H = canvas.clientHeight;
-    camera.aspect = W / H;
+    const cW = canvas.clientWidth, cH = canvas.clientHeight;
+    camera.aspect = cW / cH;
     camera.updateProjectionMatrix();
-    renderer.setSize(W, H, false);
+    renderer.setSize(cW, cH, false);
+    composer.setSize(cW, cH);
   });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   DUST PARTICLES  (suspended in light beam above board)
+══════════════════════════════════════════════════════════════ */
+function createDustParticles() {
+  const N = 320;
+  const pos = new Float32Array(N * 3);
+  const vel = new Float32Array(N * 3);
+
+  // Key light comes from (8, 20, 14); scatter particles in a cone below it
+  for (let i = 0; i < N; i++) {
+    const r   = Math.random();
+    const px  = (Math.random() - 0.5) * 16;
+    const py  = 0.3 + Math.pow(Math.random(), 0.7) * 13; // denser near board
+    const pz  = (Math.random() - 0.5) * 16;
+    pos[i*3]   = px;
+    pos[i*3+1] = py;
+    pos[i*3+2] = pz;
+    vel[i*3]   = (Math.random() - 0.5) * 0.0018;
+    vel[i*3+1] = (Math.random() - 0.5) * 0.0007;
+    vel[i*3+2] = (Math.random() - 0.5) * 0.0018;
+  }
+
+  dustVel = vel;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+
+  const mat = new THREE.PointsMaterial({
+    size: 0.038,
+    color: 0xffe4a0,
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+
+  dustPoints = new THREE.Points(geo, mat);
+  scene.add(dustPoints);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CAMERA SHAKE
+══════════════════════════════════════════════════════════════ */
+function triggerCameraShake(amplitude = 0.07) {
+  shakeAmp = Math.max(shakeAmp, amplitude);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -285,6 +436,17 @@ function setupLights() {
   const upl = new THREE.PointLight(0xffd070, 0.8, 12, 2);
   upl.position.set(0, -2, 0);
   scene.add(upl);
+
+  // Volumetric-style gobo spots to suggest beam shafts
+  const spotA = new THREE.SpotLight(0xffecc0, 2.5, 30, Math.PI / 9, 0.55, 2);
+  spotA.position.set(6, 18, 10);
+  spotA.target.position.set(0, 0, 0);
+  scene.add(spotA); scene.add(spotA.target);
+
+  const spotB = new THREE.SpotLight(0xc0d8ff, 1.2, 22, Math.PI / 10, 0.6, 2);
+  spotB.position.set(-6, 14, -8);
+  spotB.target.position.set(0, 0, 0);
+  scene.add(spotB); scene.add(spotB.target);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -304,7 +466,6 @@ function createTable() {
    BOARD
 ══════════════════════════════════════════════════════════════ */
 function createBoard() {
-  // Mahogany body
   const sideTex = makeWoodTex(0x2a0800, 0x5a1a0c, 0x7a2e14, 256, 3, 1);
   const sideMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.55, metalness: 0.06, envMapIntensity: 0.7 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(BOARD_SIZE, BOARD_THICKNESS, BOARD_SIZE), sideMat);
@@ -312,9 +473,16 @@ function createBoard() {
   body.receiveShadow = true;
   scene.add(body);
 
-  // Playing surface with numbered canvas texture
-  const surfTex = makeBoardTexture();
-  const surfMat = new THREE.MeshStandardMaterial({ map: surfTex, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.3 });
+  // Playing surface with micro-scratch roughness map for realism
+  const surfTex    = makeBoardTexture();
+  const scratchTex = makeScratchTex(512);
+  const surfMat = new THREE.MeshStandardMaterial({
+    map: surfTex,
+    roughness: 0.44,
+    metalness: 0.02,
+    envMapIntensity: 0.30,
+    roughnessMap: scratchTex,
+  });
   const surf = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_SIZE, BOARD_SIZE), surfMat);
   surf.rotation.x = -Math.PI / 2;
   surf.position.y = BOARD_TOP + 0.003;
@@ -322,7 +490,7 @@ function createBoard() {
   scene.add(surf);
 
   // Gold border frame
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a020, roughness: 0.25, metalness: 0.80, envMapIntensity: 1.2 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a020, roughness: 0.22, metalness: 0.82, envMapIntensity: 1.4 });
   const BW = 0.14, BH = BOARD_THICKNESS * 0.55;
   [
     { p: [0, 0, 5 + BW / 2],    s: [BOARD_SIZE + BW * 2, BH, BW] },
@@ -336,8 +504,7 @@ function createBoard() {
     scene.add(m);
   });
 
-  // Corner gold ornament spheres
-  const ornMat = new THREE.MeshStandardMaterial({ color: 0xffd060, roughness: 0.15, metalness: 0.9, envMapIntensity: 1.5 });
+  const ornMat = new THREE.MeshStandardMaterial({ color: 0xffd060, roughness: 0.12, metalness: 0.92, envMapIntensity: 1.6 });
   for (const [sx, sz] of [[-1,-1],[-1,1],[1,-1],[1,1]] as [number,number][]) {
     const orn = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), ornMat);
     orn.position.set(sx * (5 + BW / 2), BOARD_TOP + 0.06, sz * (5 + BW / 2));
@@ -346,7 +513,7 @@ function createBoard() {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   SNAKES  (TubeGeometry along CatmullRomCurve3)
+   SNAKES
 ══════════════════════════════════════════════════════════════ */
 function createSnakes() {
   Object.entries(SNAKES).forEach(([h, t], i) => makeSnake(+h, +t, i));
@@ -379,7 +546,6 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
     tP,
   ]);
 
-  // Body tube with scale texture
   const tubeGeo = new THREE.TubeGeometry(curve, 80, tubeR, 12, false);
   const snakeTex = makeSnakeTex(bodyHex, patHex);
   const bodyMat = new THREE.MeshStandardMaterial({
@@ -391,7 +557,6 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
   tube.receiveShadow = true;
   scene.add(tube);
 
-  // Head (flattened sphere, rotated to face away from body)
   const headMat = new THREE.MeshStandardMaterial({
     map: snakeTex, color: bodyHex, roughness: 0.44, metalness: 0.12, envMapIntensity: 0.8,
   });
@@ -407,7 +572,6 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
   headMesh.castShadow = true;
   scene.add(headMesh);
 
-  // Eyes
   const sideV = new THREE.Vector3(-headDir.z, 0, headDir.x).normalize();
   for (const side of [-1, 1]) {
     const eBase = headMesh.position.clone()
@@ -415,41 +579,29 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
       .addScaledVector(sideV, tubeR * 0.9 * side)
       .add(new THREE.Vector3(0, tubeR * 0.38, 0));
 
-    // Eye socket
-    const sock = new THREE.Mesh(
-      new THREE.SphereGeometry(tubeR * 0.46, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 0.25, metalness: 0.1 })
-    );
-    sock.position.copy(eBase);
-    scene.add(sock);
+    scene.add(Object.assign(
+      new THREE.Mesh(new THREE.SphereGeometry(tubeR * 0.46, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 0.25, metalness: 0.1 })),
+      { position: eBase.clone() }
+    ));
 
-    // Iris — species colour
-    const iris = new THREE.Mesh(
-      new THREE.SphereGeometry(tubeR * 0.38, 8, 8),
-      new THREE.MeshStandardMaterial({ color: eyeHex, roughness: 0.15, metalness: 0.1, envMapIntensity: 2.0 })
-    );
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(tubeR * 0.38, 8, 8),
+      new THREE.MeshStandardMaterial({ color: eyeHex, roughness: 0.15, metalness: 0.1, envMapIntensity: 2.0 }));
     iris.position.copy(eBase).addScaledVector(headDir, tubeR * 0.08);
     scene.add(iris);
 
-    // Vertical slit pupil
-    const pupil = new THREE.Mesh(
-      new THREE.SphereGeometry(tubeR * 0.16, 6, 6),
-      new THREE.MeshStandardMaterial({ color: 0x010101, roughness: 0.2 })
-    );
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(tubeR * 0.16, 6, 6),
+      new THREE.MeshStandardMaterial({ color: 0x010101, roughness: 0.2 }));
     pupil.position.copy(eBase).addScaledVector(headDir, tubeR * 0.14);
     pupil.scale.y = 0.2;
     scene.add(pupil);
 
-    // Specular highlight
-    const spec = new THREE.Mesh(
-      new THREE.SphereGeometry(tubeR * 0.10, 6, 6),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.8, roughness: 0 })
-    );
+    const spec = new THREE.Mesh(new THREE.SphereGeometry(tubeR * 0.10, 6, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.8, roughness: 0 }));
     spec.position.copy(eBase).addScaledVector(headDir, tubeR * 0.18).add(new THREE.Vector3(0, tubeR * 0.14, 0));
     scene.add(spec);
   }
 
-  // Forked tongue
   const tongueMat = new THREE.MeshStandardMaterial({ color: 0xcc1010, roughness: 0.5 });
   const tongueBase = headMesh.position.clone().addScaledVector(headDir, tubeR * 1.6);
   const tongueMid  = tongueBase.clone().addScaledVector(headDir, tubeR * 0.9);
@@ -457,11 +609,11 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
     const tip = tongueMid.clone()
       .addScaledVector(headDir, tubeR * 0.7)
       .addScaledVector(sideV, tubeR * 0.45 * side);
-    const tGeo = new THREE.TubeGeometry(new THREE.LineCurve3(tongueBase.clone(), tip), 4, tubeR * 0.055, 4, false);
-    scene.add(new THREE.Mesh(tGeo, tongueMat));
+    scene.add(new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.LineCurve3(tongueBase.clone(), tip), 4, tubeR * 0.055, 4, false),
+      tongueMat));
   }
 
-  // Tapered tail cone
   const tailDir = new THREE.Vector3(
     tP.x - (hP.x + dx * 0.85 - pX * amp), 0,
     tP.z - (hP.z + dz * 0.85 - pZ * amp)
@@ -477,7 +629,7 @@ function makeSnake(headCell: number, tailCell: number, idx: number) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   LADDERS  (TubeGeometry rails + CylinderGeometry rungs + bolts)
+   LADDERS
 ══════════════════════════════════════════════════════════════ */
 function createLadders() {
   Object.entries(LADDERS).forEach(([f, t]) => makeLadder(+f, +t));
@@ -500,7 +652,6 @@ function makeLadder(fromCell: number, toCell: number) {
   const boltMat = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.3, metalness: 0.92, envMapIntensity: 1.2 });
   const hlMat   = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.3, roughness: 0 });
 
-  // Rails
   for (const side of [-1, 1]) {
     const o  = RAIL_SEP * side;
     const r0 = new THREE.Vector3(fP.x + pX * o, fP.y, fP.z + pZ * o);
@@ -516,7 +667,6 @@ function makeLadder(fromCell: number, toCell: number) {
     }
   }
 
-  // Rungs + bolts
   const rungCount = Math.max(3, Math.floor(len * 1.9));
   for (let i = 1; i < rungCount; i++) {
     const t = i / rungCount;
@@ -546,7 +696,7 @@ function cylBetween(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Ma
 }
 
 /* ══════════════════════════════════════════════════════════════
-   PLAYER TOKENS  (glass pawn — MeshPhysicalMaterial)
+   PLAYER TOKENS
 ══════════════════════════════════════════════════════════════ */
 function makeToken(colorHex: number): THREE.Group {
   const group = new THREE.Group();
@@ -572,7 +722,6 @@ function makeToken(colorHex: number): THREE.Group {
     new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.6, roughness: 0 })
   );
   hl.position.set(0.055, 0.375, 0.08); group.add(hl);
-
   return group;
 }
 
@@ -667,26 +816,101 @@ function syncTokens(players: any[]) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   AUDIO
+   AUDIO  — enhanced with room tone, wood creaks, physical dice
 ══════════════════════════════════════════════════════════════ */
 function getAudio(): AudioContext {
   if (!audioCtx) audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
   return audioCtx;
 }
 
+/* Pink-noise room tone + sporadic wood creaks */
+function startAmbientAudio() {
+  try {
+    const ctx = getAudio();
+
+    // Pink noise room tone at -44 dB  (Voss-McCartney algorithm)
+    const SR  = ctx.sampleRate;
+    const len = SR * 5;
+    const buf = ctx.createBuffer(1, len, SR);
+    const d   = buf.getChannelData(0);
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886*b0 + w*0.0555179; b1 = 0.99332*b1 + w*0.0750759;
+      b2 = 0.96900*b2 + w*0.1538520; b3 = 0.86650*b3 + w*0.3104856;
+      b4 = 0.55000*b4 + w*0.5329522; b5 = -0.7616*b5 - w*0.0168980;
+      d[i] = (b0+b1+b2+b3+b4+b5+b6+w*0.5362) * 0.11;
+      b6 = w * 0.115926;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const g = ctx.createGain(); g.gain.value = 0.005;
+    src.connect(g); g.connect(ctx.destination);
+    src.start();
+
+    scheduleWoodCreak();
+  } catch (_) {}
+}
+
+function scheduleWoodCreak() {
+  setTimeout(() => { playWoodCreak(); scheduleWoodCreak(); }, 9000 + Math.random() * 13000);
+}
+
+function playWoodCreak() {
+  try {
+    const ctx = getAudio();
+    const SR  = ctx.sampleRate;
+    const dur = 0.28 + Math.random() * 0.22;
+    const buf = ctx.createBuffer(1, Math.floor(SR * dur), SR);
+    const d   = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++)
+      d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (SR * (0.04 + Math.random() * 0.06)));
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    // Low-pass + resonance → creaky wood character
+    const lpf = ctx.createBiquadFilter();
+    lpf.type = 'lowpass'; lpf.frequency.value = 140 + Math.random() * 100; lpf.Q.value = 4 + Math.random() * 5;
+    const g = ctx.createGain(); g.gain.value = 0.08 + Math.random() * 0.07;
+    src.connect(lpf); lpf.connect(g); g.connect(ctx.destination);
+    src.start();
+  } catch (_) {}
+}
+
+/* Physical dice roll — multiple impact transients with decay */
 function playDiceSound() {
   try {
     const ctx = getAudio();
-    for (let i = 0; i < 6; i++) {
-      const t = ctx.currentTime + i * 0.055;
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.connect(g); g.connect(ctx.destination);
-      o.type = 'square';
-      o.frequency.setValueAtTime(80 + Math.random() * 160, t);
-      g.gain.setValueAtTime(0.12, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-      o.start(t); o.stop(t + 0.06);
+    const SR  = ctx.sampleRate;
+    const impacts = 5 + Math.floor(Math.random() * 5);
+    let delay = 0;
+    for (let i = 0; i < impacts; i++) {
+      delay += 0.028 + Math.random() * 0.05;
+      const t   = ctx.currentTime + delay;
+      const dur = 0.032 + Math.random() * 0.02;
+      const smp = Math.floor(SR * dur);
+      const buf = ctx.createBuffer(1, smp, SR);
+      const d   = buf.getChannelData(0);
+      for (let j = 0; j < smp; j++)
+        d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / smp, 2.8);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'bandpass'; lpf.frequency.value = 500 + Math.random() * 900; lpf.Q.value = 2 + Math.random() * 3;
+      const g = ctx.createGain(); g.gain.value = 0.22 * (1 - i * 0.06);
+      src.connect(lpf); lpf.connect(g); g.connect(ctx.destination);
+      src.start(t);
     }
+    // Final thud — dice settles
+    const tFinal = ctx.currentTime + delay + 0.07;
+    const sBuf = ctx.createBuffer(1, Math.floor(SR * 0.07), SR);
+    const sd   = sBuf.getChannelData(0);
+    for (let j = 0; j < sd.length; j++)
+      sd[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / sd.length, 1.6);
+    const fsrc = ctx.createBufferSource(); fsrc.buffer = sBuf;
+    const flpf = ctx.createBiquadFilter();
+    flpf.type = 'lowpass'; flpf.frequency.value = 260; flpf.Q.value = 6;
+    const fg = ctx.createGain(); fg.gain.value = 0.32;
+    fsrc.connect(flpf); flpf.connect(fg); fg.connect(ctx.destination);
+    fsrc.start(tFinal);
   } catch (_) {}
 }
 
@@ -747,7 +971,6 @@ function getSocket() {
     if (!boardBuilt) {
       showGame();
       boardBuilt = true;
-      // Delay one rAF so the browser flushes layout before we read canvas dimensions
       requestAnimationFrame(() => {
         if (!renderer) initScene();
         state.players.forEach((p: any) => {
@@ -756,6 +979,8 @@ function getSocket() {
         });
         syncTokens(state.players);
         renderGame(state);
+        // Start ambient audio after first user gesture (game start)
+        startAmbientAudio();
       });
       return;
     }
@@ -771,10 +996,18 @@ function getSocket() {
   });
 
   socket.on('roll_result', async (result: any) => {
+    // Trigger motion blur on dice roll start
+    if (afterimagePass) afterimagePass.uniforms['damp'].value = 0.80;
     animateDice(result.d1, result.d2);
     showRollLog(result);
     playDiceSound();
-    await sleep(320);
+    // Let blur run during the dice animation period
+    await sleep(280);
+    // Camera shake on dice "impact"
+    triggerCameraShake(0.06);
+    await sleep(60);
+    // Fade motion blur back out
+    if (afterimagePass) afterimagePass.uniforms['damp'].value = 0.0;
     await animateMove(result);
   });
 
