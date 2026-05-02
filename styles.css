@@ -42,6 +42,24 @@ h1 {
   aspect-ratio: 1;
 }
 
+.cell-number {
+  position: relative;
+  z-index: 1;
+}
+
+.player-token {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 55%;
+  height: 55%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff6b6b, #c0392b);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  z-index: 2;
+}
+
 .cell:nth-child(odd) {
   background: #f9f3e3;
 }

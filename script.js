@@ -1,3 +1,6 @@
+const cellMap = {};
+let playerPosition = 1;
+
 function generateBoard() {
   const board = document.getElementById('board');
 
@@ -13,10 +16,34 @@ function generateBoard() {
     numbers.forEach(num => {
       const cell = document.createElement('div');
       cell.classList.add('cell');
-      cell.textContent = num;
+
+      const label = document.createElement('span');
+      label.classList.add('cell-number');
+      label.textContent = num;
+      cell.appendChild(label);
+
+      cellMap[num] = cell;
       board.appendChild(cell);
     });
   }
 }
 
+function movePlayer(position) {
+  const previous = cellMap[playerPosition];
+  if (previous) {
+    const token = previous.querySelector('.player-token');
+    if (token) token.remove();
+  }
+
+  playerPosition = position;
+
+  const next = cellMap[playerPosition];
+  if (next) {
+    const token = document.createElement('div');
+    token.classList.add('player-token');
+    next.appendChild(token);
+  }
+}
+
 generateBoard();
+movePlayer(1);
