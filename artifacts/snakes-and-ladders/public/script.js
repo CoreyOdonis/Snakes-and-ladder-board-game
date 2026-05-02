@@ -1,299 +1,288 @@
-const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#9b59b6'];
-const NAMES  = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
-
-const ladders = {
+/* ── Game data (client-side for rendering) ── */
+const LADDERS = {
    2: 38,   7: 14,   8: 31,  15: 26,
   21: 42,  28: 84,  36: 44,  51: 67,
-  71: 91,  78: 98,  87: 94
+  71: 91,  78: 98,  87: 94,
 };
-
-const snakes = {
+const SNAKES = {
   16:  6,  46: 25,  48: 30,  49: 11,
   62: 19,  64: 60,  74: 53,  89: 68,
-  92: 88,  95: 75,  99: 80
+  92: 88,  95: 75,  99: 80,
 };
 
+const SLOT_POSITIONS = {
+  1: [[50, 50]],
+  2: [[30, 50], [70, 50]],
+  3: [[30, 30], [70, 30], [50, 70]],
+  4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+};
+const TOKEN_SIZE = { 1: 50, 2: 36, 3: 33, 4: 30 };
+
+/* ── State ── */
 const cellMap = {};
-let players = [];
-let currentIdx = 0;
-let gameOver = false;
-let numPlayers = 2;
+let mySocketId = null;
+let myRoomId = null;
+let latestState = null;
+let boardBuilt = false;
+let socket = null;
 
-document.querySelectorAll('.count-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.count-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    numPlayers = Number(btn.dataset.count);
+/* ── Lazy socket init ── */
+function getSocket() {
+  if (socket) return socket;
+
+  if (typeof io === 'undefined') {
+    showError('Could not connect to server. Please refresh the page.');
+    return null;
+  }
+
+  socket = io({ path: '/api/socket.io' });
+
+  socket.on('connect', () => { mySocketId = socket.id; });
+
+  socket.on('room_state', (state) => {
+    latestState = state;
+    if (!state.started) {
+      showWaiting(state);
+    } else {
+      if (!boardBuilt) {
+        showGame();
+        buildBoard();
+        boardBuilt = true;
+        requestAnimationFrame(() => requestAnimationFrame(drawOverlay));
+        window.addEventListener('resize', drawOverlay);
+      }
+      renderGame(state);
+    }
   });
-});
 
-function startGame() {
-  players = Array.from({ length: numPlayers }, (_, i) => ({
-    id: i, name: NAMES[i], color: COLORS[i], position: 1, won: false
-  }));
-  currentIdx = 0;
-  gameOver = false;
+  socket.on('roll_result', (result) => {
+    animateDice(result.d1, result.d2);
+    showRollLog(result);
+  });
 
-  document.getElementById('setup').classList.add('hidden');
-  document.getElementById('game').classList.remove('hidden');
+  socket.on('error', (msg) => { showError(msg); });
 
-  generateBoard();
-  renderPlayerPanel();
-  renderTurnBanner();
-  renderAllTokens();
-  requestAnimationFrame(() => requestAnimationFrame(drawOverlay));
-  window.addEventListener('resize', drawOverlay);
+  socket.on('connect_error', () => {
+    showError('Connection failed. Is the server running?');
+  });
+
+  return socket;
 }
 
-function resetGame() {
-  document.getElementById('board').innerHTML = '';
-  Object.keys(cellMap).forEach(k => delete cellMap[k]);
-  const svg = document.getElementById('overlay-svg');
-  if (svg) svg.remove();
-  window.removeEventListener('resize', drawOverlay);
+/* ── Join / leave ── */
+function joinRoom() {
+  const name = document.getElementById('input-name').value.trim();
+  const room = document.getElementById('input-room').value.trim().toUpperCase();
+  if (!name) { showError('Please enter your name.'); return; }
+  if (!room)  { showError('Please enter a room code.'); return; }
+  const s = getSocket();
+  if (!s) return;
+  myRoomId = room;
+  s.emit('join_room', { roomId: room, playerName: name });
+}
 
-  document.getElementById('game').classList.add('hidden');
-  document.getElementById('setup').classList.remove('hidden');
+function startGame() {
+  getSocket()?.emit('start_game');
+}
+
+function emitRoll() {
+  document.getElementById('roll-btn').disabled = true;
+  getSocket()?.emit('roll_dice');
+}
+
+function leaveGame() {
+  socket?.disconnect();
+  boardBuilt = false;
+  latestState = null;
+  Object.keys(cellMap).forEach(k => delete cellMap[k]);
+  window.removeEventListener('resize', drawOverlay);
+  document.getElementById('board').innerHTML = '';
   document.getElementById('roll-result').innerHTML = '';
   document.getElementById('die1').textContent = '?';
   document.getElementById('die2').textContent = '?';
-  document.getElementById('roll-btn').disabled = false;
+  showScreen('join');
+  setTimeout(() => location.reload(), 100);
 }
 
-function generateBoard() {
+/* ── Screen helpers ── */
+function showScreen(name) {
+  ['join', 'waiting', 'game'].forEach(s => {
+    document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
+  });
+}
+
+function showError(msg) {
+  const el = document.getElementById('join-error');
+  if (el) el.textContent = msg;
+  setTimeout(() => { if (el) el.textContent = ''; }, 4000);
+}
+
+function showWaiting(state) {
+  showScreen('waiting');
+  document.getElementById('display-room-code').textContent = state.roomId;
+
+  const list = document.getElementById('waiting-player-list');
+  list.innerHTML = '';
+  state.players.forEach(p => {
+    const li = document.createElement('li');
+    const dot = document.createElement('div');
+    dot.className = 'waiting-dot';
+    dot.style.background = p.color;
+    li.appendChild(dot);
+    li.appendChild(document.createTextNode(p.name + (p.id === state.hostId ? ' (host)' : '')));
+    list.appendChild(li);
+  });
+
+  const startBtn = document.getElementById('btn-start');
+  if (socket.id === state.hostId && state.players.length >= 2) {
+    startBtn.classList.remove('hidden');
+  } else {
+    startBtn.classList.add('hidden');
+  }
+}
+
+function showGame() {
+  showScreen('game');
+}
+
+/* ── Game rendering ── */
+function renderGame(state) {
+  const current = state.players[state.currentIdx];
+  const isMyTurn = current?.id === socket.id;
+
+  // Turn banner
+  document.getElementById('turn-dot').style.background = current?.color || '#ccc';
+  document.getElementById('turn-label').textContent = state.gameOver
+    ? 'Game over!'
+    : isMyTurn ? 'Your turn!' : `${current?.name}'s turn`;
+
+  // Roll button
+  const btn = document.getElementById('roll-btn');
+  btn.disabled = !isMyTurn || state.gameOver;
+
+  // Player panel
+  const panel = document.getElementById('player-panel');
+  panel.innerHTML = '';
+  state.players.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'player-card';
+    if (i === state.currentIdx) card.classList.add('active-card');
+    if (p.won) card.classList.add('won-card');
+    if (p.id === socket.id) card.classList.add('me-card');
+
+    const dot = document.createElement('div');
+    dot.className = 'card-dot';
+    dot.style.background = p.color;
+
+    const label = document.createElement('span');
+    label.textContent = p.won
+      ? `${p.name} 🏆`
+      : `${p.name}${p.id === socket.id ? ' (you)' : ''}: sq ${p.position}`;
+
+    card.appendChild(dot);
+    card.appendChild(label);
+    panel.appendChild(card);
+  });
+
+  // Tokens
+  renderAllTokens(state.players);
+}
+
+/* ── Board ── */
+function buildBoard() {
   const board = document.getElementById('board');
   board.innerHTML = '';
-
   for (let rowFromBottom = 9; rowFromBottom >= 0; rowFromBottom--) {
     const rowStart = rowFromBottom * 10 + 1;
-    const numbers = Array.from({ length: 10 }, (_, col) => rowStart + col);
+    const numbers = Array.from({ length: 10 }, (_, c) => rowStart + c);
     if (rowFromBottom % 2 === 1) numbers.reverse();
-
     numbers.forEach(num => {
       const cell = document.createElement('div');
-      cell.classList.add('cell');
-      if (ladders[num]) cell.classList.add('ladder-start');
-      if (Object.values(ladders).includes(num)) cell.classList.add('ladder-end');
-      if (snakes[num]) cell.classList.add('snake-head');
-      if (Object.values(snakes).includes(num)) cell.classList.add('snake-tail');
-
+      cell.className = 'cell';
+      if (LADDERS[num]) cell.classList.add('ladder-start');
+      if (Object.values(LADDERS).includes(num)) cell.classList.add('ladder-end');
+      if (SNAKES[num]) cell.classList.add('snake-head');
+      if (Object.values(SNAKES).includes(num)) cell.classList.add('snake-tail');
       const label = document.createElement('span');
-      label.classList.add('cell-number');
+      label.className = 'cell-number';
       label.textContent = num;
       cell.appendChild(label);
-
       cellMap[num] = cell;
       board.appendChild(cell);
     });
   }
 }
 
-/* ── Token layout helpers ── */
-
-const SLOT_POSITIONS = {
-  1: [[50, 50]],
-  2: [[30, 50], [70, 50]],
-  3: [[30, 30], [70, 30], [50, 70]],
-  4: [[28, 28], [72, 28], [28, 72], [72, 72]]
-};
-const TOKEN_SIZE = { 1: 52, 2: 38, 3: 35, 4: 32 };
-
-function renderAllTokens() {
-  document.querySelectorAll('.player-token').forEach(t => t.remove());
-
-  const byCell = {};
-  players.forEach(p => {
-    if (!byCell[p.position]) byCell[p.position] = [];
-    byCell[p.position].push(p);
-  });
-
-  Object.entries(byCell).forEach(([pos, occupants]) => {
-    const n = occupants.length;
-    const slots = SLOT_POSITIONS[n];
-    const size  = TOKEN_SIZE[n];
-
-    occupants.forEach((player, slotIdx) => {
-      placeToken(player, Number(pos), slots[slotIdx], size);
-    });
-  });
-}
-
-function placeToken(player, position, slot, size, animClass = '') {
-  const cell = cellMap[position];
-  if (!cell) return;
-
-  const [sx, sy] = slot;
-  const tx = sx - 50;
-  const ty = sy - 50;
-
-  const token = document.createElement('div');
-  token.classList.add('player-token');
-  if (animClass) token.classList.add(animClass);
-
-  token.style.cssText = `
-    width: ${size}%;
-    height: ${size}%;
-    left: ${sx}%;
-    top:  ${sy}%;
-    --tx: ${tx}%;
-    --ty: ${ty}%;
-    transform: translate(${tx}%, ${ty}%);
-    background: radial-gradient(circle at 35% 35%, ${lighten(player.color)}, ${player.color});
-  `;
-
-  cell.appendChild(token);
-  return token;
-}
-
+/* ── Token rendering ── */
 function lighten(hex) {
   const r = parseInt(hex.slice(1,3),16);
   const g = parseInt(hex.slice(3,5),16);
   const b = parseInt(hex.slice(5,7),16);
-  const mix = (c) => Math.min(255, c + 80);
-  return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
+  return `rgb(${Math.min(255,r+80)},${Math.min(255,g+80)},${Math.min(255,b+80)})`;
 }
 
-/* ── UI helpers ── */
+function renderAllTokens(players, animMap = {}) {
+  document.querySelectorAll('.player-token').forEach(t => t.remove());
+  const byCell = {};
+  players.forEach(p => { (byCell[p.position] = byCell[p.position] || []).push(p); });
 
-function renderTurnBanner() {
-  const p = players[currentIdx];
-  document.getElementById('turn-dot').style.background = p.color;
-  document.getElementById('turn-label').textContent = gameOver
-    ? 'Game over!'
-    : `${p.name}'s turn`;
-  document.getElementById('roll-btn').disabled = gameOver;
-}
-
-function renderPlayerPanel() {
-  const panel = document.getElementById('player-panel');
-  panel.innerHTML = '';
-  players.forEach((p, i) => {
-    const card = document.createElement('div');
-    card.classList.add('player-card');
-    if (i === currentIdx) card.classList.add('active-card');
-    if (p.won) card.classList.add('won-card');
-    card.id = `card-${p.id}`;
-
-    const dot = document.createElement('div');
-    dot.classList.add('card-dot');
-    dot.style.background = p.color;
-
-    const label = document.createElement('span');
-    label.textContent = p.won ? `${p.name} 🏆` : `${p.name}: sq ${p.position}`;
-
-    card.appendChild(dot);
-    card.appendChild(label);
-    panel.appendChild(card);
+  Object.entries(byCell).forEach(([pos, occupants]) => {
+    const n = occupants.length;
+    const slots = SLOT_POSITIONS[n] || SLOT_POSITIONS[4];
+    const size = TOKEN_SIZE[n] || TOKEN_SIZE[4];
+    occupants.forEach((player, si) => {
+      const cell = cellMap[Number(pos)];
+      if (!cell) return;
+      const [sx, sy] = slots[si];
+      const tx = sx - 50, ty = sy - 50;
+      const token = document.createElement('div');
+      token.className = 'player-token';
+      const anim = animMap[player.id];
+      if (anim) token.classList.add(anim);
+      token.style.cssText = `
+        width:${size}%;height:${size}%;
+        left:${sx}%;top:${sy}%;
+        --tx:${tx}%;--ty:${ty}%;
+        transform:translate(${tx}%,${ty}%);
+        background:radial-gradient(circle at 35% 35%,${lighten(player.color)},${player.color});
+      `;
+      cell.appendChild(token);
+    });
   });
 }
 
-function appendLog(text, cls = '') {
-  const log = document.getElementById('roll-result');
-  const span = document.createElement('span');
-  span.textContent = text;
-  if (cls) span.classList.add(cls);
-  log.appendChild(span);
-}
-
-/* ── Dice & movement ── */
-
-function rollDice() {
-  if (gameOver) return;
-
-  const btn    = document.getElementById('roll-btn');
-  const die1El = document.getElementById('die1');
-  const die2El = document.getElementById('die2');
-  const log    = document.getElementById('roll-result');
-
-  btn.disabled = true;
-  die1El.classList.add('rolling');
-  die2El.classList.add('rolling');
-  log.innerHTML = '';
-
+/* ── Dice animation ── */
+function animateDice(d1, d2) {
+  const e1 = document.getElementById('die1');
+  const e2 = document.getElementById('die2');
+  e1.classList.add('rolling');
+  e2.classList.add('rolling');
   setTimeout(() => {
-    const d1    = Math.floor(Math.random() * 6) + 1;
-    const d2    = Math.floor(Math.random() * 6) + 1;
-    const total = d1 + d2;
-
-    die1El.textContent = d1;
-    die2El.textContent = d2;
-    die1El.classList.remove('rolling');
-    die2El.classList.remove('rolling');
-
-    const player  = players[currentIdx];
-    const rolled  = player.position + total;
-
-    appendLog(`${player.name} rolled ${d1} + ${d2} = ${total}.`);
-
-    if (rolled > 100) {
-      appendLog(` Can't move — would go past 100!`);
-      advanceTurn();
-      return;
-    }
-
-    player.position = rolled;
-    renderAllTokens();
-
-    if (ladders[rolled]) {
-      const dest = ladders[rolled];
-      setTimeout(() => {
-        player.position = dest;
-        renderAllTokens();
-        appendLog(` Climbed ladder to ${dest}!`, 'log-ladder');
-        checkWin(player, d1, d2, total);
-      }, 700);
-    } else if (snakes[rolled]) {
-      const dest = snakes[rolled];
-      setTimeout(() => {
-        player.position = dest;
-        renderAllTokens();
-        appendLog(` Snake! Dropped to ${dest}.`, 'log-snake');
-        advanceTurn();
-      }, 700);
-    } else {
-      checkWin(player, d1, d2, total);
-    }
+    e1.textContent = d1;
+    e2.textContent = d2;
+    e1.classList.remove('rolling');
+    e2.classList.remove('rolling');
   }, 300);
 }
 
-function checkWin(player, d1, d2, total) {
-  if (player.position === 100) {
-    player.won = true;
-    gameOver = players.every(p => p.won) ||
-               players.filter(p => !p.won).length === 0;
-    appendLog(` ${player.name} wins! 🎉`, 'log-win');
-    renderPlayerPanel();
-    renderTurnBanner();
+function showRollLog(result) {
+  const log = document.getElementById('roll-result');
+  log.innerHTML = '';
 
-    const remaining = players.filter(p => !p.won);
-    if (remaining.length <= 1) {
-      gameOver = true;
-      renderTurnBanner();
-    } else {
-      advanceTurn(true);
-    }
-  } else {
-    advanceTurn();
-  }
+  const line1 = document.createElement('span');
+  line1.textContent = result.message;
+  if (result.ladder) line1.classList.add('log-ladder');
+  else if (result.snake) line1.classList.add('log-snake');
+  else if (result.won) line1.classList.add('log-win');
+  log.appendChild(line1);
 }
 
-function advanceTurn(skipRender = false) {
-  if (gameOver) return;
-  do {
-    currentIdx = (currentIdx + 1) % players.length;
-  } while (players[currentIdx].won);
-
-  if (!skipRender) renderPlayerPanel();
-  renderTurnBanner();
-}
-
-/* ── SVG overlay (snakes & ladders drawn on board) ── */
-
+/* ── SVG overlay ── */
 function cellCenter(num) {
   const board = document.getElementById('board');
   const br = board.getBoundingClientRect();
   const cr = cellMap[num].getBoundingClientRect();
-  return { x: cr.left - br.left + cr.width / 2, y: cr.top - br.top + cr.height / 2 };
+  return { x: cr.left - br.left + cr.width/2, y: cr.top - br.top + cr.height/2 };
 }
 
 function svgEl(tag, attrs) {
@@ -305,66 +294,54 @@ function svgEl(tag, attrs) {
 function drawLadder(svg, from, to) {
   const dx = to.x - from.x, dy = to.y - from.y;
   const len = Math.hypot(dx, dy);
-  const ux = dx / len, uy = dy / len;
-  const px = -uy * 5, py = ux * 5;
-  const rail = { stroke: '#7a4f1e', 'stroke-width': '3.5', 'stroke-linecap': 'round' };
-
-  svg.appendChild(svgEl('line', { x1: from.x + px, y1: from.y + py, x2: to.x + px, y2: to.y + py, ...rail }));
-  svg.appendChild(svgEl('line', { x1: from.x - px, y1: from.y - py, x2: to.x - px, y2: to.y - py, ...rail }));
-
-  const rungs = Math.max(3, Math.floor(len / 22));
-  for (let i = 1; i < rungs; i++) {
-    const t = i / rungs;
-    const cx = from.x + dx * t, cy = from.y + dy * t;
-    svg.appendChild(svgEl('line', {
-      x1: cx + px * 1.3, y1: cy + py * 1.3, x2: cx - px * 1.3, y2: cy - py * 1.3,
-      stroke: '#a0641e', 'stroke-width': '2.5', 'stroke-linecap': 'round'
-    }));
+  const ux = dx/len, uy = dy/len;
+  const px = -uy*5, py = ux*5;
+  const rail = { stroke:'#7a4f1e','stroke-width':'3.5','stroke-linecap':'round' };
+  svg.appendChild(svgEl('line',{x1:from.x+px,y1:from.y+py,x2:to.x+px,y2:to.y+py,...rail}));
+  svg.appendChild(svgEl('line',{x1:from.x-px,y1:from.y-py,x2:to.x-px,y2:to.y-py,...rail}));
+  const rungs = Math.max(3,Math.floor(len/22));
+  for (let i=1;i<rungs;i++) {
+    const t=i/rungs, cx=from.x+dx*t, cy=from.y+dy*t;
+    svg.appendChild(svgEl('line',{x1:cx+px*1.3,y1:cy+py*1.3,x2:cx-px*1.3,y2:cy-py*1.3,stroke:'#a0641e','stroke-width':'2.5','stroke-linecap':'round'}));
   }
-
-  svg.appendChild(svgEl('circle', { cx: from.x, cy: from.y, r: '4', fill: '#27ae60', stroke: '#1e8449', 'stroke-width': '1.5' }));
-  svg.appendChild(svgEl('circle', { cx: to.x,   cy: to.y,   r: '4', fill: '#27ae60', stroke: '#1e8449', 'stroke-width': '1.5' }));
+  svg.appendChild(svgEl('circle',{cx:from.x,cy:from.y,r:'4',fill:'#27ae60',stroke:'#1e8449','stroke-width':'1.5'}));
+  svg.appendChild(svgEl('circle',{cx:to.x,  cy:to.y,  r:'4',fill:'#27ae60',stroke:'#1e8449','stroke-width':'1.5'}));
 }
 
 function drawSnake(svg, from, to) {
-  const dx = to.x - from.x, dy = to.y - from.y;
-  const len = Math.hypot(dx, dy);
-  const ux = dx / len, uy = dy / len;
-  const px = -uy, py = ux;
-  const amp = Math.min(24, len * 0.22);
-
-  const cp1x = from.x + dx * 0.3 + px * amp, cp1y = from.y + dy * 0.3 + py * amp;
-  const cp2x = from.x + dx * 0.7 - px * amp, cp2y = from.y + dy * 0.7 - py * amp;
-  const d = `M ${from.x} ${from.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${to.x} ${to.y}`;
-
-  svg.appendChild(svgEl('path', { d, stroke: '#27ae60', 'stroke-width': '6', fill: 'none', 'stroke-linecap': 'round', opacity: '0.9' }));
-  svg.appendChild(svgEl('path', { d, stroke: '#1a7a40', 'stroke-width': '2', fill: 'none', 'stroke-linecap': 'round', 'stroke-dasharray': '6 8', opacity: '0.7' }));
-  svg.appendChild(svgEl('circle', { cx: from.x, cy: from.y, r: '9', fill: '#e74c3c', stroke: '#922b21', 'stroke-width': '2' }));
-
-  const ex = py * 3.5, ey = -px * 3.5;
-  const fx = ux * -4,  fy = uy * -4;
-  svg.appendChild(svgEl('circle', { cx: from.x + ex + fx, cy: from.y + ey + fy, r: '2', fill: '#1a1a1a' }));
-  svg.appendChild(svgEl('circle', { cx: from.x - ex + fx, cy: from.y - ey + fy, r: '2', fill: '#1a1a1a' }));
-
-  const tbx = from.x - ux * 9, tby = from.y - uy * 9;
-  svg.appendChild(svgEl('path', {
-    d: `M ${tbx} ${tby} L ${tbx - ux*7 + px*4} ${tby - uy*7 + py*4} M ${tbx} ${tby} L ${tbx - ux*7 - px*4} ${tby - uy*7 - py*4}`,
-    stroke: '#e74c3c', 'stroke-width': '2', fill: 'none', 'stroke-linecap': 'round'
-  }));
-  svg.appendChild(svgEl('circle', { cx: to.x, cy: to.y, r: '4', fill: '#27ae60', stroke: '#1a7a40', 'stroke-width': '1.5' }));
+  const dx=to.x-from.x, dy=to.y-from.y;
+  const len=Math.hypot(dx,dy);
+  const ux=dx/len, uy=dy/len, px=-uy, py=ux;
+  const amp=Math.min(24,len*0.22);
+  const cp1x=from.x+dx*0.3+px*amp, cp1y=from.y+dy*0.3+py*amp;
+  const cp2x=from.x+dx*0.7-px*amp, cp2y=from.y+dy*0.7-py*amp;
+  const d=`M ${from.x} ${from.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${to.x} ${to.y}`;
+  svg.appendChild(svgEl('path',{d,stroke:'#27ae60','stroke-width':'6',fill:'none','stroke-linecap':'round',opacity:'0.9'}));
+  svg.appendChild(svgEl('path',{d,stroke:'#1a7a40','stroke-width':'2',fill:'none','stroke-linecap':'round','stroke-dasharray':'6 8',opacity:'0.7'}));
+  svg.appendChild(svgEl('circle',{cx:from.x,cy:from.y,r:'9',fill:'#e74c3c',stroke:'#922b21','stroke-width':'2'}));
+  const ex=py*3.5,ey=-px*3.5,fx=ux*-4,fy=uy*-4;
+  svg.appendChild(svgEl('circle',{cx:from.x+ex+fx,cy:from.y+ey+fy,r:'2',fill:'#1a1a1a'}));
+  svg.appendChild(svgEl('circle',{cx:from.x-ex+fx,cy:from.y-ey+fy,r:'2',fill:'#1a1a1a'}));
+  const tbx=from.x-ux*9,tby=from.y-uy*9;
+  svg.appendChild(svgEl('path',{d:`M ${tbx} ${tby} L ${tbx-ux*7+px*4} ${tby-uy*7+py*4} M ${tbx} ${tby} L ${tbx-ux*7-px*4} ${tby-uy*7-py*4}`,stroke:'#e74c3c','stroke-width':'2',fill:'none','stroke-linecap':'round'}));
+  svg.appendChild(svgEl('circle',{cx:to.x,cy:to.y,r:'4',fill:'#27ae60',stroke:'#1a7a40','stroke-width':'1.5'}));
 }
 
 function drawOverlay() {
   const board = document.getElementById('board');
-  if (!board) return;
+  if (!board || !Object.keys(cellMap).length) return;
   const br = board.getBoundingClientRect();
-  const existing = document.getElementById('overlay-svg');
-  if (existing) existing.remove();
-
-  const svg = svgEl('svg', { id: 'overlay-svg', width: br.width, height: br.height,
-    style: 'position:absolute;top:0;left:0;pointer-events:none;z-index:3;' });
+  const old = document.getElementById('overlay-svg');
+  if (old) old.remove();
+  const svg = svgEl('svg',{id:'overlay-svg',width:br.width,height:br.height,style:'position:absolute;top:0;left:0;pointer-events:none;z-index:3;'});
   board.appendChild(svg);
-
-  Object.entries(ladders).forEach(([s, e]) => drawLadder(svg, cellCenter(+s), cellCenter(+e)));
-  Object.entries(snakes).forEach(([h, t])  => drawSnake(svg,  cellCenter(+h), cellCenter(+t)));
+  Object.entries(LADDERS).forEach(([s,e]) => drawLadder(svg,cellCenter(+s),cellCenter(+e)));
+  Object.entries(SNAKES).forEach( ([h,t]) => drawSnake( svg,cellCenter(+h),cellCenter(+t)));
 }
+
+/* ── Enter key support ── */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (!document.getElementById('screen-join').classList.contains('hidden')) joinRoom();
+  }
+});

@@ -9,20 +9,33 @@
 <body>
   <h1>Snakes &amp; Ladders</h1>
 
-  <div id="setup">
-    <label>Number of players:</label>
-    <div id="player-count-btns">
-      <button class="count-btn active" data-count="2">2</button>
-      <button class="count-btn" data-count="3">3</button>
-      <button class="count-btn" data-count="4">4</button>
+  <!-- Join screen -->
+  <div id="screen-join" class="screen">
+    <div class="card">
+      <h2>Join a Game</h2>
+      <input id="input-name"    type="text" placeholder="Your name"   maxlength="16" />
+      <input id="input-room"    type="text" placeholder="Room code"   maxlength="8"  style="text-transform:uppercase" />
+      <button id="btn-join" onclick="joinRoom()">Join / Create Room</button>
+      <p id="join-error" class="error-msg"></p>
     </div>
-    <button id="start-btn" onclick="startGame()">Start Game</button>
   </div>
 
-  <div id="game" class="hidden">
+  <!-- Waiting room -->
+  <div id="screen-waiting" class="screen hidden">
+    <div class="card">
+      <h2>Waiting Room</h2>
+      <p class="room-code-label">Room code: <strong id="display-room-code"></strong></p>
+      <ul id="waiting-player-list"></ul>
+      <button id="btn-start" class="hidden" onclick="startGame()">Start Game</button>
+      <p class="hint">Share the room code with friends to join!</p>
+    </div>
+  </div>
+
+  <!-- Game screen -->
+  <div id="screen-game" class="screen hidden">
     <div id="turn-banner">
       <span id="turn-dot" class="turn-dot"></span>
-      <span id="turn-label"></span>
+      <span id="turn-label">Waiting…</span>
     </div>
 
     <div id="controls">
@@ -30,17 +43,16 @@
         <div class="die" id="die1">?</div>
         <div class="die" id="die2">?</div>
       </div>
-      <button id="roll-btn" onclick="rollDice()">Roll Dice</button>
+      <button id="roll-btn" onclick="emitRoll()" disabled>Roll Dice</button>
       <div id="roll-result"></div>
     </div>
 
     <div id="player-panel"></div>
-
     <div id="board"></div>
-
-    <button id="new-game-btn" onclick="resetGame()">New Game</button>
+    <button id="btn-leave" onclick="leaveGame()">Leave Game</button>
   </div>
 
+  <script src="/socket.io.min.js"></script>
   <script src="/script.js"></script>
 </body>
 </html>
