@@ -158,56 +158,94 @@ function makeBoardTexture(): THREE.CanvasTexture {
   const LE = new Set(Object.values(LADDERS));
   const SH = new Set(Object.keys(SNAKES).map(Number));
   const ST = new Set(Object.values(SNAKES));
+  // ── Correct Y mapping ──────────────────────────────────────
+  // Three.js CanvasTexture has flipY=true: canvas Y=0 (top) → UV Y=1 → BACK of board.
+  // cellToPos puts row-0 (cells 1-10) at z=+4.5 (FRONT).
+  // So we must draw row-0 at the canvas BOTTOM: ty = (9 - row) * CS.
+
   ctx.textBaseline = 'top';
   for (let n = 1; n <= 100; n++) {
     const { col, row } = cellToGrid(n);
-    const tx = col * CS, ty = row * CS;
+    const tx = col * CS;
+    const ty = (9 - row) * CS;   // ← FLIPPED: row 0 → canvas bottom → board front
 
     // Base cell color
     let bg = ROW_COLORS[row][col % 2 === 0 ? 0 : 1];
     let isSpecial = false;
-    if      (LS.has(n)) { bg = '#c8980a'; isSpecial = true; } // ladder base – kente gold
-    else if (LE.has(n)) { bg = '#a07008'; isSpecial = true; } // ladder top  – dark gold
-    else if (SH.has(n)) { bg = '#880808'; isSpecial = true; } // snake head  – deep red
-    else if (ST.has(n)) { bg = '#b03414'; isSpecial = true; } // snake tail  – burnt
+    if      (n === 1)       { bg = '#1a6e28'; isSpecial = true; } // START  – vivid savanna green
+    else if (n === 100)     { bg = '#c8980a'; isSpecial = true; } // GOAL   – kente gold (brighter)
+    else if (LS.has(n))     { bg = '#a07808'; isSpecial = true; } // ladder base – gold
+    else if (LE.has(n))     { bg = '#7a5c06'; isSpecial = true; } // ladder top  – dark gold
+    else if (SH.has(n))     { bg = '#880808'; isSpecial = true; } // snake head  – deep red
+    else if (ST.has(n))     { bg = '#b03414'; isSpecial = true; } // snake tail  – burnt
 
     ctx.fillStyle = bg;
     ctx.fillRect(tx, ty, CS, CS);
 
     // ── Kente-inspired geometric overlay ──────────────────────
-    const tc = CS * 0.20; // corner triangle size
+    const tc = CS * 0.20;
 
-    // Dark corner triangles (top-left + bottom-right)
     ctx.fillStyle = 'rgba(0,0,0,0.18)';
     ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(tx+tc,ty); ctx.lineTo(tx,ty+tc); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(tx+CS,ty+CS); ctx.lineTo(tx+CS-tc,ty+CS); ctx.lineTo(tx+CS,ty+CS-tc); ctx.closePath(); ctx.fill();
 
-    // Bright corner triangles (top-right + bottom-left)
     ctx.fillStyle = 'rgba(255,220,80,0.12)';
     ctx.beginPath(); ctx.moveTo(tx+CS,ty); ctx.lineTo(tx+CS-tc,ty); ctx.lineTo(tx+CS,ty+tc); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(tx,ty+CS); ctx.lineTo(tx+tc,ty+CS); ctx.lineTo(tx,ty+CS-tc); ctx.closePath(); ctx.fill();
 
     // Center diamond accent
     const cxD = tx + CS/2, cyD = ty + CS/2, dd = CS * 0.14;
-    ctx.fillStyle = isSpecial ? 'rgba(255,255,255,0.18)' : 'rgba(255,220,80,0.13)';
+    ctx.fillStyle = isSpecial ? 'rgba(255,255,255,0.22)' : 'rgba(255,220,80,0.13)';
     ctx.beginPath();
     ctx.moveTo(cxD, cyD - dd); ctx.lineTo(cxD + dd, cyD);
     ctx.lineTo(cxD, cyD + dd); ctx.lineTo(cxD - dd, cyD);
     ctx.closePath(); ctx.fill();
 
-    // Double border — outer dark, inner gold
-    ctx.strokeStyle = 'rgba(10,4,2,0.55)';
-    ctx.lineWidth = 2;
+    // ── Special tile decorations ───────────────────────────────
+    if (n === 1) {
+      // Radiating arcs — "start" pulse
+      ctx.strokeStyle = 'rgba(100,255,140,0.35)';
+      ctx.lineWidth = 1.5;
+      for (const r of [CS * 0.22, CS * 0.34]) {
+        ctx.beginPath(); ctx.arc(cxD, cyD, r, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (n === 100) {
+      // 8-point star burst — "goal" glory
+      ctx.fillStyle = 'rgba(255,230,60,0.40)';
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+        const r2 = i % 2 === 0 ? CS * 0.36 : CS * 0.20;
+        i === 0 ? ctx.moveTo(cxD + Math.cos(a)*r2, cyD + Math.sin(a)*r2)
+                : ctx.lineTo(cxD + Math.cos(a)*r2, cyD + Math.sin(a)*r2);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Double border
+    ctx.strokeStyle = n === 1 || n === 100
+      ? 'rgba(255,230,60,0.70)' : 'rgba(10,4,2,0.55)';
+    ctx.lineWidth = n === 1 || n === 100 ? 3 : 2;
     ctx.strokeRect(tx + 1, ty + 1, CS - 2, CS - 2);
     ctx.strokeStyle = 'rgba(255,200,60,0.22)';
     ctx.lineWidth = 1;
     ctx.strokeRect(tx + 3.5, ty + 3.5, CS - 7, CS - 7);
 
-    // Cell number — warm cream, bold serif
-    ctx.fillStyle = 'rgba(255,240,190,0.95)';
+    // Cell number
+    ctx.fillStyle = n === 1 || n === 100
+      ? 'rgba(255,255,200,1.0)' : 'rgba(255,240,190,0.95)';
     ctx.font = `bold ${Math.round(CS * 0.21)}px Georgia, 'Times New Roman', serif`;
     ctx.textAlign = 'right';
     ctx.fillText(String(n), tx + CS - 5, ty + 5);
+
+    // "START" / "GOAL" sub-labels
+    if (n === 1 || n === 100) {
+      ctx.fillStyle = n === 1 ? 'rgba(160,255,180,0.92)' : 'rgba(255,230,80,0.92)';
+      ctx.font = `bold ${Math.round(CS * 0.155)}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(n === 1 ? 'START' : 'GOAL', cxD, ty + CS * 0.54);
+      ctx.textAlign = 'right'; // reset
+    }
   }
   return new THREE.CanvasTexture(c);
 }
