@@ -1,0 +1,140 @@
+Fix the board numbering system and snake placement rules in the Snakes and Ladders game.
+
+---
+
+PART 1: CORRECT BOARD NUMBERING (1 → 100 STARTING FROM BOTTOM LEFT)
+
+Goal:
+
+* The board must start at 1 in the bottom-left corner
+* Numbers must increase up to 100
+* Maintain zig-zag pattern (alternating direction per row)
+
+---
+
+1. Grid Logic
+
+* Board is 10x10
+* Row index starts from bottom (row 0 = bottom row)
+
+Loop structure:
+
+* For row = 0 → 9 (bottom to top)
+
+---
+
+2. Numbering Formula
+
+For each row:
+
+IF row is EVEN (0, 2, 4...):
+
+* Left → Right
+* numbers increase normally
+
+IF row is ODD (1, 3, 5...):
+
+* Right → Left
+* reverse numbering within that row
+
+---
+
+3. Implementation Logic
+
+Use:
+
+const base = row * 10
+
+IF even row:
+number = base + col + 1
+
+IF odd row:
+number = base + (10 - col)
+
+Where:
+
+* col = 0 → 9 (left to right in grid rendering)
+
+---
+
+4. Position Mapping
+
+Ensure:
+
+* Tile "1" is physically at bottom-left
+* Tile "100" is at top-left or top-right depending on zig-zag (correct layout)
+
+---
+
+5. Debug Check
+
+Log:
+
+* First row: 1 → 10
+* Second row: 20 → 11
+* Last tile: 100
+
+---
+
+PART 2: REMOVE ANY SNAKE FROM TILE 100
+
+Goal:
+
+* Tile 100 must ALWAYS be a winning tile
+* No snake or ladder should start from 100
+
+---
+
+1. Validation Rule
+
+Before finalizing snake positions:
+
+IF snakeHead === 100:
+
+* reject and regenerate position
+
+---
+
+2. Additional Safety
+
+Also prevent:
+
+* ladder start at 100
+* snake tail ending at 100
+
+---
+
+3. Enforce During Generation
+
+In snake generation function:
+
+while (invalidPosition):
+regenerate snake head
+
+Where invalid includes:
+
+* position === 100
+* overlaps with ladder
+* violates spacing rules
+
+---
+
+PART 3: OPTIONAL VISUAL CHECK
+
+* Highlight tile 1 (start) with subtle color
+* Highlight tile 100 (goal) distinctly
+
+---
+
+FINAL GOAL:
+
+* Game starts at tile 1 (bottom-left)
+* Ends at tile 100
+* Zig-zag numbering is correct
+* No snake exists on tile 100
+* Movement logic aligns perfectly with numbering
+
+OUTPUT:
+
+* Updated board generation logic
+* Correct numbering visually and functionally
